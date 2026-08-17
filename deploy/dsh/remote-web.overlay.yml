@@ -1,0 +1,10 @@
+# Remote browser compatibility overlay for DSH 0.1.0-rc.5.
+# The stock auto picker selects a host-native dialog on loopback Windows. Keep
+# directory selection available by composing DSH's official in-browser pair.
+- id: directory-picker
+  disabled: true
+- insert:
+    - id: directory-picker-browse
+      name: '@deepseek-ai/dsh-host-directory-picker-browse'
+    - id: ui-directory-picker-browse
+      name: '@deepseek-ai/dsh-client-ui-directory-picker-browse'

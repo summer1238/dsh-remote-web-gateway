@@ -1,0 +1,37 @@
+{
+  "name": "dsh-remote-web-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.19.0",
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run build",
+    "start": "node dist/index.js",
+    "start:edge": "node dist/direct-edge-entry.js",
+    "start:share": "node dist/share-entry.js",
+    "dev": "tsx src/index.ts",
+    "dev:edge": "tsx src/direct-edge-entry.ts",
+    "dev:share": "tsx src/share-entry.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "http-proxy-3": "^1.23.3",
+    "jose": "^6.2.8",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.0",
+    "@types/qrcode": "1.5.5",
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.22.4",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.8",
+    "ws": "^8.21.3"
+  }
+}

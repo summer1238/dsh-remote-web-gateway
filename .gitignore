@@ -1,0 +1,16 @@
+node_modules/
+.idea/
+.pnpm-store/
+dist/
+coverage/
+.env
+*.log
+.tmp/
+.private/
+.tools/
+.rehearsal-backup/
+test-results/
+playwright-report/
+cloudflared/*.json
+cloudflared/*.pem
+cloudflared/*.cert
