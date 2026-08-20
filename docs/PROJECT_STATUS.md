@@ -1,10 +1,10 @@
 # 项目状态（V2）
 
-> 最后更新：2026-08-19（V2 Release Candidate `0.2.0-rc.1` — R08 V2 Release Cleanup）
+> 最后更新：2026-08-20（V2 Release Candidate `0.2.0-rc.2` — R09 Release Branch & RC Prep）
 
 ## 当前阶段
 
-- **阶段：V2 Release Candidate** — `0.2.0-rc.1`，面向项目负责人真机 + UI 人工验收。
+- **阶段：V2 Release Candidate** — `0.2.0-rc.2`，面向项目负责人真机 + UI 人工验收。
 - **状态：RC 就绪（自动化全部通过 + 真实 Quick Tunnel E2E PASS）；核心人工门禁已 PASS**（R06C4B 3208 已 PASS；R06C4C1 3209 已 PASS；R06C4D 3211 已 PASS：真机 QR 一出现立刻扫码 → 无 1033 → Phone UI → 停止无孤儿）。剩余人工验收：iPhone / iPad / Desktop 视觉矩阵（见 COMPATIBILITY.md）。
 - 本轮（R08）为 **V2 Release Cleanup**：中文 README / USER_GUIDE 人工定稿同步英文、图片同步（复用同一套中文 UI 图片）、用户安装文案收口（正式用户只保留一条安装命令）、V1 遗留运行时代码 / 脚本 / 部署模板 / 旧资产清理审计。业务代码零改动（仅移除 V1 遗留运行时文件与失效脚本）。
 - 当前是**发布候选轮，不是正式发布轮**：`git commit` / `git push` / `npm publish` / GitHub Release 全部 BLOCKED。
@@ -79,9 +79,17 @@ R06C4B（3208）✅、R06C4C1（3209）✅、R06C4D（3211）✅ 均已 PASS；�
 dsh plugin --profile web add dsh-remote-web-gateway@0.2.0-rc.2
 ```
 
-- `0.2.0-rc.2` 是计划中的首个公开 npm 发布版本；npm registry 当前（2026-08-19 核实）无该包，命令在公开 RC 发布后生效。
+- `0.2.0-rc.2` 为首个公开 npm 预发布（Pre-release）；npm registry 当前（2026-08-20 核实）无该包。R09 已在 `release/v0.2.0` 分支完成 rc.2 提交与全部发布前 Gate；真正 `npm publish` / `git push` / GitHub Pre-release 需 owner 批准后在网络发布轮执行。
 - 本地构建包 / 验收安装按各轮验收报告（reports 目录）中的 clean-install 步骤执行。
 - 普通用户安装路径见 [README](../README.md) / [USER_GUIDE](USER_GUIDE.md)，只展示稳定命令。
+
+## R09 — Release Branch & RC Prep
+
+- V1 冻结：`maintenance/v1` 分支 + annotated tag `v0.1.0`（owner 确认的 V1 版本号），均指向 V1 committed HEAD `b034d2e`；本轮不 push。
+- V2 release 分支：`release/v0.2.0`（起点 V1 HEAD，携带全部 V2 工作）；两个本地 commit：`feat: rebuild remote gateway as native DSH plugin`（V2 完整实现）→ `chore: prepare v0.2.0-rc.2`（版本升级 + CHANGELOG）。
+- 版本：root / plugin 均升级到 `0.2.0-rc.2`；CHANGELOG 新增 `[0.2.0-rc.2] - 2026-08-20` 用户条目；COMPATIBILITY / 本文件版本表述同步。
+- 发布前 Gate 全部 PASS（root/plugin typecheck·test·build、`npm pack --dry-run`、docs links/anchors、卫生扫描）；`npm publish` / push / GitHub Pre-release 待 owner 批准后执行。
+- 理想本地结构：`main` → V1 HEAD；`maintenance/v1` → V1 HEAD；tag `v0.1.0` → V1 HEAD；`release/v0.2.0` → V2 RC commit。
 
 ## Legacy V1 状态
 
