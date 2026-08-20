@@ -1,213 +1,384 @@
-[简体中文](README.md) | English
+<div align="right">
+
+[简体中文](README.md) · English
+
+</div>
 
 # DSH Remote Web Gateway
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node](https://img.shields.io/badge/Node.js-%5E22.19%20%7C%7C%20%3E%3D24-339933)](https://nodejs.org/)
-[![Host](https://img.shields.io/badge/Host-Windows%20x64-0078D4)](docs/COMPATIBILITY.md)
-[![Version](https://img.shields.io/badge/version-v0.1.0--rc-informational)](#)
+## **Keep using DeepSeek Harness from your phone.**
 
-![Hero](docs/assets/首页Hero图英语.png)
+### **Scan a code, and the DSH on your computer goes with you.**
 
-> 📱 Continue DeepSeek Harness securely from your phone
+### **A link is not permission · One-time pairing · GitHub identity · Per-device authorization, revocable anytime**
 
-No extra app, no public IP, no router port forwarding. Keep your Windows PC running, scan a QR code from your phone or tablet browser, complete GitHub OAuth authentication, and reach the DeepSeek Harness Web UI already running on that PC.
+### **No remote desktop · No SSH · No public IP / port forwarding**
 
-DSH Remote Web Gateway **does not fork DeepSeek Harness and does not re-implement its UI**. After authentication it transparently proxies the original Web UI, HTTP API, and realtime channels (WebSocket / SSE), including uploads and downloads. The remote end always uses the native DSH that is already running on the host.
+![DSH Remote Web Gateway mobile access](docs/assets/hero-zh.png)
+---
 
-> ⭐ If this project helps you, a **Star** in the top-right corner helps others find it too.
+## **Your DSH is still working on the computer — and you already left?**
 
-## ✨ Highlights
+You are on your way home, and the Agent is still running tasks.
 
-- **📱 Zero install on mobile** — phones and tablets use a modern browser; no app, VPN, or certificate needed.
-- **🔐 GitHub OAuth authentication** — a public URL is not a permission. Only the single GitHub (or Microsoft) identity you explicitly configure on the host can enter; everyone else is denied.
-- **🌐 No public IP / no port forwarding** — the PC opens an outbound tunnel to ngrok; no inbound port is ever exposed.
-- **🖥️ Native DSH Web UI** — no copied UI, no second mobile client, no trimmed features; the Workspace / Session experience stays as close to desktop as possible.
-- **🔒 Loopback security boundary** — both the gateway and DSH listen only on `127.0.0.1`; local DSH never binds `0.0.0.0`.
-- **⚙️ Background running & self-recovery** — runs as a Windows logon scheduled task and recovers the gateway/ngrok automatically; it manages only the gateway and tunnel, never starting, stopping, or restarting DSH.
+You just want to pull out your phone and see:
 
-## 📱 Mobile & tablet experience
+### **What's it doing? Did it finish?**
 
-![Mobile and tablet experience](docs/assets/手机平板效果图.png)
+Then it stops and waits for your confirmation while you're away.
 
-Use the original DSH Web UI directly in a phone or tablet browser — Workspace, Sessions, models, tool authorization, plugins, and settings are the same as on desktop, with no extra app.
+Or you're already in bed and you suddenly think:
 
-> Some narrow-screen typography and control density are still being refined; see the [compatibility matrix](docs/COMPATIBILITY.md).
+> "I still need to add one more thing to that request."
 
-## 🚀 Quick start
+What you actually want is simple:
 
-### 1. Requirements
+### **Open your phone and keep using the exact DeepSeek Harness that is running on your computer.**
 
-- Windows x64 PC (host)
-- DeepSeek Harness installed and reachable at `http://127.0.0.1:3080/`
-- Node.js `^22.19` or `>=24`
-- pnpm `11.19.0`
-- an ngrok account (host owner only)
-- a GitHub account for sign-in (Microsoft is also supported)
+**That is what DSH Remote Web Gateway does.**
 
-### 2. Get the code
+No need to squeeze your whole Windows desktop into a phone, and no need to deploy a second Agent on your phone.
 
-```powershell
-git clone https://github.com/summer1238/dsh-remote-web-gateway.git
-cd dsh-remote-web-gateway
+**Projects, sessions, tools, and Agents stay on the computer.**
+
+## **You simply take DSH with you.**
+
+---
+
+## ⭐ [**Does this project solve your problem? Give it a Star →**](https://github.com/summer1238/dsh-remote-web-gateway)
+
+### **A Star is not a requirement to install, and it changes nothing about the features.**
+
+### It only lets me know:
+
+## **This project is worth maintaining, and it helps more people searching for "DSH on your phone" find it.**
+
+---
+
+# 🚀 **One command, and you're ready**
+
+```bash
+dsh plugin --profile web add dsh-remote-web-gateway
 ```
 
-### 3. Start DeepSeek Harness
+### After installing:
 
-In a **separate terminal inside the DSH project directory**, and keep it running:
+## **Restart DSH → Settings → Remote Control → Enable remote control → Scan with your phone**
 
-```powershell
-pnpm dsh web
-```
+**That's it.**
 
-### 4. First-time setup
+### 📘 [**First time? Open the User Guide →**](docs/USER_GUIDE_EN.md)
 
-In this project directory, run the unified wizard:
+Install, pairing, a second device, revoking access, updates, and common issues — all covered step by step.
 
-```powershell
-.\scripts\Setup-NgrokGateway.ps1
-```
+### 🤖 [**Don't want to install it yourself? Let an AI do it →**](docs/USER_GUIDE_EN.md#ai-assisted-install)
 
-Follow the wizard to configure ngrok and the single allowed identity. It installs a signature-verified ngrok, installs lockfile-pinned dependencies, and builds.
+Send the project link and the ready-made prompt from the User Guide to DSH, Codex, Claude Code, or another coding agent.
 
-### 5. Scan the QR code
+**An agent that can run your terminal can help install it directly; an agent that cannot touch your computer can still walk you through the official docs step by step.**
 
-Once setup completes, the local share page shows a QR code. Scan it from your phone or tablet over cellular data.
+---
 
-### 6. Sign in
+# **DSH on your phone is not a "miniature Windows"**
 
-Complete the GitHub OAuth sign-in and you are in the full DSH Web UI.
+![DSH on your phone, not a miniature Windows](docs/assets/mobile-showcase-zh.png)
+Remote desktop solves this question:
 
-> See the [user guide](docs/USER_GUIDE.md) for full step-by-step instructions, daily usage, and boundaries.
+> How do I fit my whole computer into a phone screen?
 
-## 🔐 Phone access flow
+We solve this one:
 
-![Phone access flow](docs/assets/手机访问流程图.png)
+> ## **How do I keep using DSH after I leave the computer?**
 
-The happy path:
+The Agent on your computer keeps working.
+
+From your phone you can:
+
+### **Check progress · Continue conversations · See results · Handle the actions that need your confirmation**
+
+What your phone shows is DSH.
+
+## **Not a Windows desktop that needs endless zooming and dragging.**
+
+---
+
+# **You just want DSH on your phone — do you really need all that hassle?**
+
+### **To glance at your Agent, do you really need to remote into all of Windows?**
+
+No.
+
+## **Take only DSH to your phone.**
+
+### **To reach your computer from your phone, do you really need a VPS, SSH, and router port forwarding first?**
+
+Not by default.
+
+## **One click sets up a Cloudflare Quick Tunnel.**
+
+### **To use DSH from your phone, do you really need to redeploy an Agent?**
+
+No.
+
+## **Keep using the DSH, projects, and tools already running on your computer.**
+
+### **For convenience, should a long-lived token really travel around inside every link?**
+
+We chose a different way:
+
+## **One-time pairing + per-device authorization + revoke anytime.**
+
+---
+
+# **Getting connected is only the first step. Security is the default design.**
+
+![Security model: a link is not permission](docs/assets/security-model-zh.png)
+
+Making DSH reachable from a phone is not that hard.
+
+**A reverse proxy plus a tunnel** can get a Web UI onto a phone quickly.
+
+What is actually hard:
+
+## **Who gets in?**
+
+## **What happens when a credential leaks?**
+
+## **Can an authorized device be un-authorized later?**
+
+Because behind DSH is not an ordinary web page.
+
+It can reach:
+
+**Your project source code, development files, local tools, and the model capabilities you have configured.**
+
+If this is a company development machine, an overly simple remote entry risks more than "someone sees a page".
+
+It can expose your development environment.
+
+Someone could even keep calling the model quota you already paid for.
+
+### **Waking up to a drained API quota is only one of the milder outcomes.**
+
+So we never treated:
+
+> "the phone can open it"
+
+as:
+
+> "remote access is done".
+
+The whole access flow looks more like:
 
 ```text
-Host shows the QR code
-  ↓
-Phone scans it
-  ↓
-ngrok free-plan notice page (may appear) → tap Visit Site
-  ↓
-GitHub OAuth sign-in
-  ↓
-GitHub Device Verification (may appear)
-  ↓
-Authenticated
-  ↓
-DSH's own first-run notice (may appear)
-  ↓
-Full DSH Web UI
+Temporary connection
+    ↓
+One-time pairing / GitHub identity
+    ↓
+Per-device authorization
+    ↓
+Continuous authentication
+    ↓
+Revoke anytime
+    ↓
+DeepSeek Harness
 ```
 
-**About the ngrok notice page**: on a free endpoint, the browser may first show ngrok's own security/anti-abuse notice. Tap `Visit Site` to continue — that page is served by ngrok, not an error page from this project.
+## **A link is not permission.**
 
-**About GitHub Device Verification**: in a new browser, or when GitHub considers the device unrecognized, GitHub **may** ask for device verification. That is GitHub's own account-security mechanism. This project does not read your email or verification code, and never stores your GitHub password.
+Having the address does not mean you have control of DSH.
 
-## 🧭 How it works
+## **The pairing credential is not a long-lived password.**
 
-![Architecture](docs/assets/架构与安全边界图.png)
+First pairing uses a one-time credential instead of a universal long-lived token riding along in every QR code and link.
+
+## **Every device is authorized independently.**
+
+Not every phone shares one long-lived master key.
+
+## **Authorization can be taken back.**
+
+A device no longer trustworthy?
+
+**Revoke it from the computer.**
+
+For the full security boundary — what we protect against and what we don't:
+
+### 🛡️ [**Read the full Threat Model →**](docs/THREAT_MODEL.md)
+
+---
+
+# **A reverse proxy could do it — why did we make it this complex?**
+
+Because a minimal implementation mainly solves:
+
+> ## **How do I open this page from the outside?**
+
+We also wanted to solve:
+
+> ## **How do I make it actually suitable for long-term remote use?**
+
+So beyond the connection, we added:
+
+**One-time pairing · per-device Device Sessions · single / global revocation · HTTP / WebSocket authentication · a loopback-only management plane · optional GitHub identity**
+
+We would rather make this slightly more complex.
+
+## **Than mistake "it opens" for "it is safe to trust".**
+
+---
+
+# **How does it actually connect?**
+
+![Connection flow: phone → HTTPS → Cloudflare Quick Tunnel → gateway → DSH](docs/assets/architecture-zh.png)
+```text
+Phone browser
+     │
+     │ HTTPS
+     ▼
+Cloudflare Quick Tunnel
+     │
+     ▼
+DSH Remote Web Gateway
+     │
+     │ 127.0.0.1
+     ▼
+DeepSeek Harness
+```
+
+The computer establishes the Tunnel outbound.
+
+## **DeepSeek Harness and the Gateway still listen only on the local machine.**
+
+So by default you need no public IP, and no new inbound port on your router.
+
+### 🏗️ [**Read the Architecture notes →**](docs/ARCHITECTURE.md)
+
+---
+
+# **The capabilities you will actually use**
+
+### 📱 **Phone-tailored UI**
+Not a desktop UI squeezed onto a phone.
+
+### ⚡ **One-click Quick Tunnel**
+No VPS, SSH, or port forwarding by default.
+
+### 🔐 **One-time QR scan / 8-digit pairing code**
+First-time device access, simple and direct.
+
+### 📱 **Per-device authorization**
+Multiple devices each get their own access rights.
+
+### 🚫 **Revoke anytime**
+Take back access from a single device or from all devices, right from the computer.
+
+### 🐙 **Optional GitHub identity**
+Bind your GitHub identity if you want to.
+
+### 🌐 **Automatic network adaptation**
+Uses the system / environment proxy, and falls back to verified mirror paths when the official download is failing.
+
+### 🔄 **Update reminders**
+You are notified when a new version exists; you confirm the install, and your working DSH is never restarted behind your back.
+
+---
+
+# 📚 **Documentation**
+
+### 📘 [**User Guide**](docs/USER_GUIDE_EN.md)
+**Start here if it's your first time.**
+
+It also includes copy-paste prompts for installing / troubleshooting with an AI.
+
+### 🧰 [**Troubleshooting**](docs/TROUBLESHOOTING.md)
+Common issues with the tunnel, downloads, pairing, network, and updates.
+
+### 🛡️ [**Threat Model**](docs/THREAT_MODEL.md)
+What we protect, what we trust, and where the security boundary is.
+
+### 🏗️ [**Architecture**](docs/ARCHITECTURE.md)
+How Quick Tunnel, the Gateway, DSH, and device authorization fit together.
+
+### 💻 [**Compatibility**](docs/COMPATIBILITY.md)
+Which platforms are actually verified, and which are not yet.
+
+### 🔐 [**Security Policy**](SECURITY.md)
+Found a security issue? Report it here.
+
+### 📋 [**CHANGELOG**](CHANGELOG.md)
+Version changes and update contents.
+
+---
+
+# 🤖 **Stuck? Hand the project link to an AI**
 
 ```text
-Phone / Tablet Browser
-  ↓ HTTPS
-ngrok HTTPS edge + GitHub / Microsoft OAuth
-  ↓ encrypted outbound tunnel
-DSH Remote Web Gateway  127.0.0.1:8787
-  ↓
-DeepSeek Harness Web    127.0.0.1:3080
+https://github.com/summer1238/dsh-remote-web-gateway
 ```
 
-The gateway and DSH both listen only on loopback, and the host exposes no public inbound port. After authentication, the gateway transparently forwards verified requests to the local DSH.
+Send:
 
-## 🔐 Security design
+### **The project link + your error message / screenshot**
 
-- **GitHub / Microsoft OAuth authentication** — ngrok-hosted OAuth, with a second machine-credential check at the gateway.
-- **A single explicitly configured identity** — exact email or an immutable GitHub numeric ID, never "anyone can log in".
-- **HTTPS encrypted access** — the public path is HTTPS (TLS). Note: this is transport encryption; TLS terminates at the ngrok edge, so this project does not claim application-layer end-to-end encryption.
-- **No public port forwarding** — the PC connects outbound only.
-- **DSH stays loopback** — local DSH listens only on `127.0.0.1`, never `0.0.0.0`.
-- **Gateway same-origin protection** — Host / Origin / Fetch Metadata checks, identity-header stripping, hardened response headers.
-- **QR code carries no secrets** — it encodes only the public access URL, never a GitHub password, OAuth credential, cookie, ngrok token, or any other secret.
+to DSH, Codex, Claude Code, or another AI.
 
-See the [threat model](docs/THREAT_MODEL.md) for the full security model.
+Tell it:
 
-## 🐢 Performance note
+> **First read this project's README, User Guide, and Troubleshooting, then help me debug according to the project's current docs.**
 
-The full remote path is "phone browser → mobile network → ngrok edge → tunnel → host network → gateway → DeepSeek Harness". First entry into DSH can be slow, switching large sessions can wait, and remote access is more latency-sensitive than localhost; the experience depends on the mobile network, host network, tunnel latency, DSH's own loading behavior, and session size. The gateway itself is a transparent proxy and does not attribute slowness to any single party.
+### 🤖 [**Have an AI install / debug for you →**](docs/USER_GUIDE_EN.md#ai-assisted-install)
 
-## 🖥️ Supported platforms
+---
 
-| Role | Platform | Status |
-|---|---|---|
-| Host | Windows x64 | ✅ Tested |
-| Remote client | Modern Chromium / Safari-based browsers (desktop / mobile / tablet) | ✅ Browser access |
+# **Open source**
 
-> Mobile acceptance is still being recorded: Android has completed real-device sign-in and the root page; iPhone / iPad have not yet been verified item by item. See the [compatibility matrix](docs/COMPATIBILITY.md).
+## ☕ If it actually helped you
 
-## ⚠️ Current limitations
+This project will always stay **free and open source**.
 
-- DeepSeek Harness itself iterates quickly (current pinned baseline `0.1.0-rc.5`); UI compatibility depends on DSH Web.
-- The host currently supports Windows x64 only.
-- Public access depends on ngrok; free endpoints can be unstable for some mainland-China mobile networks.
-- Some narrow-screen layouts are still being refined.
-- Native image picking (gallery/camera) on phones and tablets is a known gap pending a patch.
+If it saved you a remote-desktop hassle, a VPS, or just let you keep using DSH comfortably after work —
 
-## 🔧 Troubleshooting
+that is already worth it.
 
-- **`ERR_NGROK_5504`** — the OAuth flow did not finish in time; restart the sign-in from the current share-page URL.
-- **QR code won't open** — confirm `http://127.0.0.1:3080/` is reachable locally and the share page is fully ready.
-- **Rejected after GitHub sign-in** — the signed-in account does not match the single allowed identity; change it with `-ForceReconfigure`.
-- **DSH not running locally** — the terminal running `pnpm dsh web` was closed; start it again and keep it running.
-- **Gateway / tunnel not ready** — run `.\scripts\Get-NgrokGatewayStatus.ps1` for a sanitized status.
+### If you would like to support future maintenance, you can also buy me a Coke. ❤️
 
-See [Troubleshooting](docs/TROUBLESHOOTING.md) for the full guide.
+**Users in China: WeChat Pay / Alipay**
 
-## 📚 Documentation
+<p align="center">
+  <img src="docs/assets/wechat-pay.png" alt="WeChat Pay donation QR code" width="220" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/alipay-pay.png" alt="Alipay donation QR code" width="220" />
+</p>
 
-- [User Guide](docs/USER_GUIDE.md) — first-time setup, scanning, daily usage
-- [Architecture](docs/ARCHITECTURE.md) — data path, transparent proxy, same-origin boundary
-- [Threat Model](docs/THREAT_MODEL.md) — security model and residual risks
-- [Troubleshooting](docs/TROUBLESHOOTING.md) — symptom-based recovery
-- [Compatibility](docs/COMPATIBILITY.md) — browser and real-device matrix
-- [Operations](docs/OPERATIONS.md) — boot recovery, logs, stop and uninstall
-- [Testing](docs/TESTING.md) — automation coverage and results
-- [Project Status](docs/PROJECT_STATUS.md) — current baseline
-- [V1 Plan & Roadmap](docs/RELEASE_V1_PLAN.md) — scope and future path
+### Of course, sponsoring is never a condition for using this project — but a Star ⭐ really matters!
 
-## 🗺️ Roadmap
+### Leave one ⭐ and I will already be very happy.
 
-- Complete item-by-item acceptance on iPhone / iPad Safari.
-- Apply and verify the mobile image-picker patch.
-- Refine mobile narrow-screen UX (non-blocking items).
-- Evaluate the Cloudflare Named Tunnel + Access path after V1 stabilizes.
+### Join the community — it is more than Issues, pull requests, device-compatibility reports, and suggestions: it is a fun, friendly vibe-coding group!
 
-See the [V1 plan](docs/RELEASE_V1_PLAN.md) for details.
+**Great projects are shared there all the time**
 
-## 🤝 Contributing
+![DSH Remote Web Gateway community](docs/assets/communicate.png)
 
-Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first; report security issues via [SECURITY.md](SECURITY.md), not publicly.
+### [**See CONTRIBUTING.md →**](CONTRIBUTING.md)
 
-## 👥 Community
+This project is licensed under the [MIT License](LICENSE).
 
-Questions or want to share tips? Join the WeChat group:
+DSH Remote Web Gateway is a DeepSeek community open-source project — not an official DeepSeek product.
 
-<img src="docs/assets/2facc7f9661f2da97dcff7d8e5270d26.png" alt="Join WeChat group" width="200">
+---
 
-## 🙏 Acknowledgements
+# ⭐ **If it actually got you away from your desk, please leave a Star**
 
-- DeepSeek Harness — the original Web UI being proxied
-- [ngrok](https://ngrok.com/) — public HTTPS / OAuth / tunnel
-- [GitHub](https://github.com/) — OAuth identity provider and code hosting
+![Continue your work from your phone](docs/assets/continue-work.png)
 
-## 📄 License
+The Agent on your computer keeps running.
 
-[MIT License](LICENSE) © 2026 summer1238
+You have already left the office.
 
-## ⚠️ Disclaimer
+And you finish the task from your phone.
 
-This is a community open-source project with no affiliation with or endorsement by DeepSeek. "DeepSeek Harness" and related names belong to their respective owners.
+## **That is what this project is for.**
+
+### ⭐ [**Please remember to Star DSH Remote Web Gateway so more DSH users can find it →**](https://github.com/summer1238/dsh-remote-web-gateway)

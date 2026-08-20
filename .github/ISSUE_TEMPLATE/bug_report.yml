@@ -37,9 +37,9 @@ body:
   - type: input
     id: tunnel
     attributes:
-      label: Tunnel provider / mode
-      description: e.g. ngrok free endpoint
-      placeholder: ngrok (free)
+      label: Tunnel / access mode
+      description: e.g. Cloudflare Quick Tunnel (the default), or which mode you used
+      placeholder: e.g. Cloudflare Quick Tunnel
   - type: textarea
     id: repro
     attributes:
@@ -60,6 +60,6 @@ body:
     attributes:
       label: Logs / status
       description: |
-        Paste the output of `.\scripts\Get-NgrokGatewayStatus.ps1` (it is sanitized) or relevant error text.
+        Paste the relevant error text, or the plugin's sanitized diagnostic info from Settings → Remote Control (see docs/TROUBLESHOOTING.md).
         ⚠️ Remove any tokens, cookies, OAuth credentials, personal emails, and private URLs before pasting.
       render: text

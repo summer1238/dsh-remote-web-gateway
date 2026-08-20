@@ -3,6 +3,10 @@ export interface LogFields {
   readonly method?: string | undefined
   readonly path?: string
   readonly status?: number
+  /** Stable machine-readable error code for operational diagnostics (never raw error objects). */
+  readonly code?: string
+  /** Short sanitized cause hint for local diagnostics (never tokens/secrets/bodies). */
+  readonly cause?: string
 }
 
 export interface GatewayLogger {

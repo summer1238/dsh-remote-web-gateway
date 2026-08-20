@@ -8,16 +8,42 @@ import type { GatewayConfig } from './config.js'
 import { sanitizeCookieHeader, STRIPPED_UPSTREAM_HEADERS } from './headers.js'
 import type { GatewayLogger } from './logger.js'
 import { safePath } from './logger.js'
-import { enforceHttpRequestPolicy, enforceWebSocketRequestPolicy } from './request-policy.js'
+import { enforceHttpRequestPolicy, enforceWebSocketRequestPolicy, PublicOriginUnavailableError } from './request-policy.js'
+import type { PairingRoutes } from './pairing-routes.js'
+import type { PublicOriginProvider } from './public-origin.js'
+import { staticPublicOrigin } from './public-origin.js'
 
 export interface GatewayDependencies {
   readonly authenticator: Authenticator
   readonly logger: GatewayLogger
+  /**
+   * Runtime public-origin provider. Defaults to a static provider over
+   * `config.publicOrigin` (V1 behavior). Quick Mode passes a controller that
+   * starts CLOSED (undefined → every external request gets 503) until the
+   * Quick Tunnel reports a validated URL.
+   */
+  readonly publicOriginProvider?: PublicOriginProvider
+  /**
+   * Pairing surface (pairing auth mode). Requests are checked against the
+   * request policy first, then the pairing routes (GET /pair, POST
+   * /pair/claim) may handle them before authentication is attempted.
+   * `pageFor` returns pairing HTML for unauthenticated HTML navigations so
+   * browsers get a friendly pairing hint while API/WS traffic keeps a plain
+   * 401.
+   */
+  readonly pairing?: {
+    readonly routes: PairingRoutes
+    readonly pageFor: (request: IncomingMessage) => string | undefined
+  }
 }
 
 export interface RunningGateway {
   readonly server: Server
   readonly healthServer: Server
+  /** The actual gateway listen port (resolves config.port 0 → OS-assigned). */
+  readonly port: number
+  /** The actual health listen port (resolves config.healthPort 0 → OS-assigned). */
+  readonly healthPort: number
   close(): Promise<void>
 }
 
@@ -31,12 +57,33 @@ function writeHttpError(response: ServerResponse, status: number): void {
     'content-type': 'text/plain; charset=utf-8',
     'x-content-type-options': 'nosniff',
   })
-  response.end(status === 502 ? 'bad gateway' : 'forbidden')
+  const text = status === 502 ? 'bad gateway'
+    : status === 503 ? 'unavailable'
+      : status === 404 ? 'not found'
+        : 'forbidden'
+  response.end(text)
 }
 
-function writeUpgradeError(socket: Duplex, status: 401 | 403): void {
+function writeHtmlError(response: ServerResponse, status: number, html: string): void {
+  if (response.headersSent) {
+    response.destroy()
+    return
+  }
+  response.writeHead(status, {
+    'cache-control': 'no-store',
+    'content-type': 'text/html; charset=utf-8',
+    'content-length': String(Buffer.byteLength(html)),
+    'x-content-type-options': 'nosniff',
+  })
+  response.end(html)
+}
+
+function writeUpgradeError(socket: Duplex, status: 401 | 403 | 404 | 503): void {
   if (!socket.writable) return
-  const text = status === 401 ? 'Unauthorized' : 'Forbidden'
+  const text = status === 401 ? 'Unauthorized'
+    : status === 503 ? 'Service Unavailable'
+      : status === 404 ? 'Not Found'
+        : 'Forbidden'
   socket.end([
     `HTTP/1.1 ${String(status)} ${text}`,
     'Connection: close',
@@ -91,6 +138,10 @@ async function closeServer(server: Server, sockets: Set<Socket>): Promise<void> 
 
 /** Start the authenticated transparent proxy and its separate loopback liveness endpoint. */
 export async function startGateway(config: GatewayConfig, dependencies: GatewayDependencies): Promise<RunningGateway> {
+  const publicOriginProvider = dependencies.publicOriginProvider ?? staticPublicOrigin(config.publicOrigin)
+  const deniedPublicPaths = config.deniedPublicPaths ?? []
+  const isDeniedPublicPath = (path: string): boolean =>
+    deniedPublicPaths.some(prefix => path.startsWith(prefix))
   const upstreamAgent = new Agent({ keepAlive: true })
   const proxy = createProxyServer({
     target: config.upstream.origin,
@@ -127,17 +178,41 @@ export async function startGateway(config: GatewayConfig, dependencies: GatewayD
     const requestPath = safePath(request.url)
     void (async () => {
       try {
-        enforceHttpRequestPolicy(request, config.publicOrigin)
-      } catch {
+        enforceHttpRequestPolicy(request, publicOriginProvider)
+      } catch (error) {
+        if (error instanceof PublicOriginUnavailableError) {
+          dependencies.logger.warn({ event: 'http_rejected_closed', method: request.method, path: requestPath, status: 503 })
+          writeHttpError(response, 503)
+          return
+        }
         dependencies.logger.warn({ event: 'http_rejected_policy', method: request.method, path: requestPath, status: 403 })
         writeHttpError(response, 403)
         return
+      }
+      // The management plane is loopback-only: even a valid device session
+      // through the public entry must never reach these prefixes. 404 keeps
+      // them indistinguishable from missing resources.
+      if (isDeniedPublicPath(requestPath)) {
+        dependencies.logger.warn({ event: 'http_rejected_denied', method: request.method, path: requestPath, status: 404 })
+        writeHttpError(response, 404)
+        return
+      }
+      if (dependencies.pairing !== undefined) {
+        try {
+          if (await dependencies.pairing.routes.handle(request, response)) return
+        } catch {
+          dependencies.logger.warn({ event: 'pair_internal', method: request.method, path: requestPath, status: 500 })
+          writeHttpError(response, 500)
+          return
+        }
       }
       try {
         await dependencies.authenticator.authenticate(request.headers)
       } catch {
         dependencies.logger.warn({ event: 'http_rejected_auth', method: request.method, path: requestPath, status: 401 })
-        writeHttpError(response, 401)
+        const page = dependencies.pairing?.pageFor(request)
+        if (page !== undefined) writeHtmlError(response, 401, page)
+        else writeHttpError(response, 401)
         return
       }
       dependencies.logger.info({ event: 'http_proxy', method: request.method, path: requestPath })
@@ -155,10 +230,20 @@ export async function startGateway(config: GatewayConfig, dependencies: GatewayD
     const requestPath = safePath(request.url)
     void (async () => {
       try {
-        enforceWebSocketRequestPolicy(request, config.publicOrigin)
-      } catch {
+        enforceWebSocketRequestPolicy(request, publicOriginProvider)
+      } catch (error) {
+        if (error instanceof PublicOriginUnavailableError) {
+          dependencies.logger.warn({ event: 'ws_rejected_closed', method: request.method, path: requestPath, status: 503 })
+          writeUpgradeError(socket, 503)
+          return
+        }
         dependencies.logger.warn({ event: 'ws_rejected_policy', method: request.method, path: requestPath, status: 403 })
         writeUpgradeError(socket, 403)
+        return
+      }
+      if (isDeniedPublicPath(requestPath)) {
+        dependencies.logger.warn({ event: 'ws_rejected_denied', method: request.method, path: requestPath, status: 404 })
+        writeUpgradeError(socket, 404)
         return
       }
       try {
@@ -203,9 +288,15 @@ export async function startGateway(config: GatewayConfig, dependencies: GatewayD
 
   dependencies.logger.info({ event: 'gateway_started' })
   let closing: Promise<void> | undefined
+  const address = server.address()
+  const healthAddress = healthServer.address()
+  const boundPort = typeof address === 'object' && address !== null ? address.port : config.port
+  const boundHealthPort = typeof healthAddress === 'object' && healthAddress !== null ? healthAddress.port : config.healthPort
   return {
     server,
     healthServer,
+    port: boundPort,
+    healthPort: boundHealthPort,
     close() {
       closing ??= (async () => {
         upstreamAgent.destroy()

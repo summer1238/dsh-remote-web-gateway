@@ -2,6 +2,9 @@ node_modules/
 .idea/
 .pnpm-store/
 dist/
+plugin/lib/
+plugin/vendor/
+*.tgz
 coverage/
 .env
 *.log

@@ -1,138 +1,166 @@
-# 故障排查
+# 故障排查（V2）
 
-先运行以下只读命令：
+> 先确认状态：DSH 设置 → 远程控制。提交问题时提供状态布尔值、错误文字、发生时间与设备/浏览器版本；**不要提供** Cookie、Authorization、配对码、完整公网地址或 DSH 对话内容。
+
+本页按「症状 → 可能原因 → 检查 → 解决」组织。所有排查都优先使用只读、安全、可恢复的步骤；不要一上来就删目录、杀进程或重装。
+
+---
+
+## 一、插件 / 设置入口
+
+### `127.0.0.1:3080` 无法访问
+
+- **原因**：通常是承载 `dsh web` 的终端被关闭（DSH 是前台 Web 服务进程）。
+- **检查**：独立终端重新运行 `dsh web`，先确认电脑本机能打开 3080。
+- **解决**：保持该终端打开（可以最小化）；关闭终端或 `Ctrl+C` 会结束 3080。
+
+### 设置页没有「远程控制」
+
+- **原因 1**：插件未安装或未生效。
+- **检查/解决**：运行 `dsh plugin --profile web add dsh-remote-web-gateway` 后**重启 DSH Web**。
+- **原因 2**：安装到了错误的 Profile。
+- **检查**：确认安装命令里的 `--profile web` 与你的 DSH Web Profile 一致（隔离环境可用 `dsh web` 启动后查看页面源码 `__DSH_BOOT__` 中是否出现 `dsh-remote-web-gateway`）。
+- **原因 3**：DSH Web 未重启，插件未加载。
+- **检查/解决**：完全重启 DSH Web 后再进设置页。
+- **原因 4**：插件包安装异常（如 tarball 解压后 package.json 带 BOM / 损坏，导致 DSH 解析失败）。
+- **检查**：查看插件目录下的 `package.json` 是否能被正常解析（首字节不应为 BOM `EF BB BF`；用 JSON 解析器验证）；查看 DSH 本地日志中的插件加载报错。
+- **解决**：重新安装插件包（先卸载再安装），不要手工改 DSH 源码。
+
+### 插件安装 / 加载出现难以解释的问题
+
+- **先确认 DSH 本体状态**：如果插件安装或加载出现难以解释的错误，请先确认 DeepSeek Harness 本体是官方、未修改的版本（例如没有被本地手工修改、第三方补丁或其它插件改动）。
+- **建议**：在官方、未修改的兼容版本上复现后再报告问题；报告时注明 DSH 版本与是否使用过任何第三方改动。
+
+---
+
+## 二、开启远程控制失败
+
+设置页「诊断信息」只显示稳定错误码与二进制来源，请照抄：
+
+| 错误码 | 含义与处理 |
+|---|---|
+| `config-conflict` | 检测到已有 Cloudflare Tunnel 配置（`~/.cloudflared/config.yml` 等）。Quick Tunnel 无法在此配置下启动；**我们没有修改你的配置**。处理：先确认该配置是否属于你正在运行的其他隧道，确认真实冲突后再临时移走该配置并重试 |
+| `binary-rejected` / `checksum-mismatch` / `size-mismatch` / `version-mismatch` | cloudflared 校验失败。缓存损坏会自动删除重下；若仍失败，检查网络能否访问 GitHub release。自动模式下会尝试下一个下载源（镜像始终经过与官方源相同的完整校验，镜像只是传输路径，绝无绕过校验） |
+| `download-failed` | 无法下载 Cloudflare Tunnel（所有可用网络路径均已尝试）。下载期间设置页显示实时进度与当前路径/源（「通过系统代理 · 官方源」等）；只要进度仍在增长就不会超时中断。自动模式下官方源若持续过慢（约 15 秒窗口内平均低于可用水平），会显示「官方源下载较慢，正在尝试备用镜像…」并自动切换已验证的备用镜像继续下载。处理：检查网络，或在设置页「下载设置」调整下载网络/下载源后重试 |
+| `proxy-invalid` / `proxy-connect-failed` | 代理配置无效 / 无法通过代理连接官方源。检查「下载设置」里的自定义代理地址，或确认系统代理/环境变量代理可用（代理地址绝不会包含账号密码，也不支持在设置中保存账号密码，请使用 `HTTPS_PROXY` 环境变量） |
+| `start-timeout` / `exit-before-ready` / `spawn-failed` | 隧道建立超时/启动失败，重试；持续失败看电脑网络/防火墙是否阻止 cloudflared 出站 |
+| `connection-lost` | 隧道建立后连接断开，公网入口已关闭 |
+| `internal` | 发生未预期的内部错误。请查看「诊断信息」中的稳定错误码后重试；原始原因保留在本地日志 |
+| `unsupported-platform` | 当前平台未验证（如 macOS：.tgz 无解压流程，fail closed）。仅 Windows x64 已验证 |
+| `startup-failed` | 插件启动失败（状态文件损坏等，fail closed），查看 DSH 本地日志 |
+
+### cloudflared 下载很慢 / 官方源无响应
+
+- **检查**：设置页下载阶段显示「已下载 X / Y · 速度 · 当前网络方式 · 当前下载源」。
+- **解决**：保持「下载网络 = 自动（推荐）」；自动模式依次尝试 自定义代理 → 环境变量代理（`HTTPS_PROXY`/`HTTP_PROXY`，只读）→ Windows 系统代理（如 Clash）→ 直连。官方源持续过慢时自动切换到已验证备用镜像，无需人工干预。
+- 不要自己到 GitHub 找 exe；不要关闭验证标准。
+
+### 检测到已有 Cloudflare 配置（`config-conflict`）
+
+- **不要**看到提示就直接删除自己的 Cloudflare 配置文件。
+- 如果你的电脑本来就在运行其它 Cloudflare Tunnel（如 Named Tunnel），Quick Tunnel 确实无法共存。
+- 确认真实冲突后，再临时移走该配置并重试；本项目不会修改你的配置。
+
+### 代理相关
+
+- 自定义代理只支持 `http://` / `https://` 地址，不接受账号密码（请用 `HTTPS_PROXY` 环境变量）。
+- 自动模式未识别到系统代理时：确认 Windows 系统代理已启用（HKCU Internet Settings），或直接选用「直连」。
+
+---
+
+## 三、Tunnel 与配对
+
+### 二维码不出现
+
+- **原因**：Tunnel 尚未 Ready。开启后你会依次看到「正在准备安全连接… / 正在检查 cloudflared… / 正在创建 Cloudflare Tunnel… / 正在启动安全连接… / 正在等待公网地址… / 正在建立安全连接…」，第一次使用还可能有下载阶段。
+- **检查**：状态是否停留在「正在建立安全连接…」超过约 60 秒（默认 Ready 超时）。
+- **解决**：继续等待；超过超时后重试。**二维码只在 Tunnel Ready 后出现**——hostname 拿到不等于 Ready。
+
+### 二维码出现以后手机打开 Cloudflare 1033
+
+- **原因**：正常版本二维码只在 Cloudflare Edge 确认隧道可访问之后才显示，1033 不应再作为正常流程出现。
+- **处理**：若仍偶发，等 1-2 秒手动刷新一次（Cloudflare 边缘抖动），不会反复出现；若持续 1033，回电脑**停止远程控制**再重新开启一次；仍复现则记录电脑端显示阶段并报告。
+
+### QR / 配对码显示「设备已成功配对」，二维码不见了
+
+- **原因**：正常。Pairing Ticket 是一次性的，已被使用。
+- **解决**：连接第二台设备时点击「**生成新的配对码**」。
+
+### 显示「配对码已过期」
+
+- **原因**：正常。一次性配对凭证默认 5 分钟有效。
+- **解决**：点击「**生成新的配对码**」重新配对。
+
+### 手机扫码 / 输入配对码失败
+
+- 配对码 5 分钟过期：点击「生成新的配对码」；
+- 页面显示「设备已成功配对」但手机仍提示无效：该凭证已被使用（一次性），点击「生成新的配对码」；
+- 已授权设备达到上限（默认 20 台）：在电脑设置页撤销一台再试；
+- 提示「尝试过于频繁」：稍等再试（全局限速）。
+
+### 第二台设备怎么连
+
+- 第一台配对成功后，点击「生成新的配对码」→ 第二台设备扫码 / 输入新 8 位码 → 完成独立授权。每台设备都有自己的 Device Session。
+
+### 被撤销的设备仍能访问？
+
+- 撤销是持久化且立即生效的；若仍能访问，检查是否撤销了错误的设备（按名称/UA 核对）。
+
+### 停止后旧地址还能打开？
+
+- 不应能。停止/崩溃会先清除公网来源，旧 URL 应失效；重新开启后地址会变化。若旧地址仍返回内容，立即停止并报告。
+
+---
+
+## 四、GitHub 身份验证
+
+### GitHub 登录不可用
+
+- 全新安装的正常状态：设置页显示「未绑定」+「绑定 GitHub」按钮（官方 Client ID 已内置，`configured=true`）；只有绑定后远程配对页才出现「使用 GitHub 登录」。
+- 若显示「GitHub 身份认证当前不可用（未配置 Client ID）」：仅当官方默认与 `githubClientId` 覆盖都缺失时出现（正常情况不会）。
+- 「绑定 GitHub」后页面显示 verification URL + user code：在浏览器打开该链接、输入代码并授权即可。**只批准由你本人刚刚在当前设备发起的 GitHub 验证；不要输入或批准他人发送给你的设备验证码。**
+- 授权被拒绝/过期：重新点「绑定 GitHub」再试。
+- 高级用户可创建自己的 OAuth App 并在插件配置设置 `githubClientId` 覆盖（创建时 **Callback URL 必填**（Device Flow 不使用）、需**显式启用 Enable Device Flow**、token exchange 不需要 client_secret）。
+
+---
+
+## 五、更新
+
+### 「暂时无法检查更新」
+
+- **原因**：你安装的版本未发布到 npm registry（如本地构建包），或 npm 当前不可达。
+- **处理**：手动再点「检查更新」；不影响当前已安装版本继续运行。
+
+### 「更新已安装，需要重启 DSH 后生效」
+
+- 重启 DSH Web 即可。插件不会偷偷重启你的 DSH。
+
+### 更新失败
+
+- 更新失败不会替换当前版本：当前版本继续运行，重试即可。
+
+---
+
+## 六、停止 / 重启 / 孤儿进程
+
+### 停止远程控制
+
+- 设置页「停止远程控制」（连接建立中为「停止」）→ 隧道停止、地址失效、当前配对凭证立即作废。
+- 重新开启会得到**新的公网地址**与**一张全新的初始配对码**。
+
+### 如何判断是否有 cloudflared 孤儿进程（只读）
+
+- 停止远程控制后，在 Windows 上可用只读命令检查是否还有残留的 cloudflared 进程：
 
 ```powershell
-.\scripts\Get-NgrokGatewayStatus.ps1
+Get-Process cloudflared -ErrorAction SilentlyContinue | Select-Object Id, StartTime, Path
 ```
 
-状态输出是脱敏的。提交问题时可以提供状态布尔值、错误文字、发生时间和设备/浏览器版本，不要提供 Authtoken、Cookie、Authorization、真实邮箱、provider user ID、完整公网地址或 DSH 对话内容。
+- 若发现残留进程且不是你自己在用的其它隧道：先记录进程启动时间与路径，确认属于本插件后再考虑处理；不要凭猜测结束不明进程。
+- 正常停止流程会先关闭公网入口再结束进程，不会留下孤儿；若发现异常残留，请把现象与时间记录到报告。
 
-## `127.0.0.1:3080` 无法访问 / 页面提示等待 DSH
+---
 
-原因通常是承载 `pnpm dsh web` 的终端被关闭、按了 `Ctrl+C`，或 IDE 退出后终止了内置终端。
+## 七、手机 / 平板界面
 
-在独立终端重新运行 DSH，确认电脑本机先能打开 3080。不要修改 DSH 为 `0.0.0.0`，也不要让网关自动管理 DSH。
-
-## Node.js 版本不兼容
-
-需要 `^22.19` 或 `>=24`。安装兼容版本，或给 Setup 传入明确路径：
-
-```powershell
-.\scripts\Setup-NgrokGateway.ps1 -NodeExecutable 'C:\path\to\node.exe'
-```
-
-## `pnpm is required` 或项目依赖缺失
-
-先安装 `package.json` 声明的 pnpm 版本。需要明确路径时使用 `-PnpmExecutable`。交互 Setup 会询问是否执行锁文件安装；非交互路径必须显式授权：
-
-```powershell
-.\scripts\Setup-NgrokGateway.ps1 -InstallDependencies
-```
-
-脚本只接受安装后确实存在的运行依赖；安装失败或依赖仍不完整时不会继续注册入口。
-
-## ngrok 缺失或签名验证失败
-
-重新运行 Setup 并确认安装，或显式执行：
-
-```powershell
-.\scripts\Setup-NgrokGateway.ps1 -InstallNgrok
-```
-
-脚本只使用固定官方 HTTPS Windows x64 包，并校验 Authenticode 发布者和 v3。不要下载来历不明的 `ngrok.exe`，也不要关闭验签。
-
-## 提示 ngrok 尚未配置 Authtoken
-
-只有电脑主人需要 ngrok 账号。登录 ngrok 控制台的 **Your Authtoken**，复制后按 Setup 显示的四行隐藏输入命令操作：先运行带 `Read-Host ... -AsSecureString` 的第一行，看到粘贴提示后才输入 token；不要用 token 替换引号中的提示文字。保存成功后重新运行 Setup。项目不会把 token 保存到仓库或二维码；若 token 曾出现在聊天、截图或 PowerShell 命令历史中，应立即在 ngrok 控制台重置后再继续。
-
-## 手机无法打开公网地址
-
-依次确认：
-
-1. 本机 3080 可打开；
-2. `Get-NgrokGatewayStatus.ps1` 显示 DSH、gateway、ngrok、tunnel 和 share 均就绪；
-3. 手机输入的是分享页当前二维码/URL，而不是旧的开发端点；
-4. 切换一次移动网络或浏览器，排除缓存和运营商海外链路问题。
-
-国内移动网络对 ngrok 海外边缘可能不稳定。此时不能靠裸露公网 IP/端口降级，也不要求用户安装“梯子”；记录运营商、时间和错误后换另一条合规网络做对照。
-
-### iPhone/iPad 扫不到二维码
-
-先使用系统“相机”并保持二维码完整显示在取景框内，或从控制中心打开“扫码器”，再点系统显示的链接；这是 Apple 官方支持的两种入口。仍不能识别时，可在电脑分享页复制当前 HTTPS 地址，通过自己的安全方式发送到设备后用 Safari 打开；不要截图分享 Authtoken 或 ngrok Traffic Policy 页面。iPhone 和 iPad 只运行 Safari 客户端，不应尝试执行本项目的 Windows PowerShell 安装命令。
-
-## `ERR_NGROK_5504`
-
-认证流程没有在限定时间内完成。从分享页的当前地址重新开始完整登录，避免在 GitHub 授权页长时间停留。若反复出现且本机状态健康，按国际链路或 ngrok 身份服务问题记录，不要重复修改网关安全策略。
-
-## `ERR_NGROK_6024` / 首次访问显示 Forbidden
-
-这是 ngrok 免费版给新浏览器的一次性安全提示，发生在 GitHub OAuth 之前，不表示 GitHub 身份不匹配或网关鉴权失败。页面有 `Visit Site`/“继续访问”时点击一次；微信等内置浏览器若只显示 `Forbidden` 或没有继续按钮，使用右上角“在浏览器打开”，或改用系统相机扫码并在 Chrome、Edge、Safari 中打开。不要通过关闭 OAuth 或公开 3080 来绕过提示。ngrok 官方说明见 [ERR_NGROK_6024](https://ngrok.com/docs/errors/err_ngrok_6024)。
-
-## 登录后返回 403
-
-通常是登录的 GitHub/Microsoft 账号与唯一允许身份不一致。先确认手机登录账号；需要更换允许账号时在电脑运行：
-
-```powershell
-.\scripts\Setup-NgrokGateway.ps1 -ForceReconfigure
-```
-
-不要把身份白名单改为任意用户，也不要把 GitHub 密码交给别人。
-
-## `GitHub identity mode must be 1/username...`
-
-这是把 GitHub 用户名提前输入到了“选择身份类型”的提示中。重新运行 Setup：登录方式提示直接回车；看到 `GitHub identity step 1/2` 时再次直接回车；只有出现 `GitHub identity step 2/2` 后才输入用户名。用户名是个人主页 `https://github.com/<username>` 的最后一段，不是显示名称或邮箱。
-
-## 两台设备没有重新登录 / 是否绕过鉴权
-
-浏览器仍持有有效 ngrok OAuth 会话时，不重复显示登录页是正常行为，不代表绕过鉴权。多设备不会互相挤出。当前设备结束会话可访问公网地址下的 `/ngrok/logout`；停止网关会立即关闭所有远程入口。
-
-无法接触某台已登录设备时，电脑主人登录 ngrok Dashboard，进入 **Traffic Policy → Identities**，定位该获准身份并执行撤销。ngrok 官方说明 Dashboard 撤销会立即使该用户的全部 sessions 失效，之后仍可使用获准身份重新登录；该功能适用于所有计划。第一版不要求把 ngrok API token 交给本项目，也不在分享页添加高权限“踢设备”按钮。
-
-## 二维码泄露了怎么办
-
-二维码不是凭据，只包含当前 HTTPS 地址，未获准身份仍会被拒绝。若不再希望任何远程访问，立即运行：
-
-```powershell
-.\scripts\Stop-NgrokGateway.ps1
-```
-
-如需更换获准身份，再使用 `-ForceReconfigure`。不要公开长期分享页截图，避免不必要地暴露端点地址。
-
-## 切换 Workspace/Session 时出现 `/api/session.history` 503
-
-记录发生到分钟的时间、Workspace/Session 操作、立即重试结果，以及同一时刻电脑端是否正常。新版网关只记录脱敏的 API path 和上游状态：如果本机日志出现上游 503，范围偏向 DSH；若上游为 200 而手机仍报 503，范围偏向 ngrok/网络。不要提交请求体、对话内容或带查询字符串的完整 URL。
-
-## 手机窄屏文字堆叠或控件拥挤
-
-当前手机和平板反馈确认这属于体验问题，主要功能可完成。第一版不在网关层改写 DSH HTML/CSS；后续优先使用版本固定的独立兼容插件或最小可回滚补丁。若出现控件不可见、不可点击、软键盘完全遮挡等真正阻断，请附设备型号、系统、浏览器版本、方向和脱敏截图，按功能缺陷处理。
-
-## 本机分享页不是 8790
-
-8790 被占用时，页面会自动选择后续空闲回环端口。不要写死端口，运行：
-
-```powershell
-.\scripts\Open-NgrokGatewayPage.ps1
-```
-
-它会读取当前状态并打开正确地址。
-
-## `.private` ACL 错误
-
-这是安全失败保护。不要给 `Everyone`/`Users` 放权，也不要删除真实身份配置来“试一下”。先按 [运行与故障处理](OPERATIONS.md) 的定点恢复流程核对固定目录；任何真实 ACL 修复都应由电脑主人明确批准，并且只处理本项目 `.private`。
-
-## 停止、卸载与重新安装
-
-停止入口不影响 DSH：
-
-```powershell
-.\scripts\Stop-NgrokGateway.ps1
-```
-
-卸载网关任务和私有配置：
-
-```powershell
-.\scripts\Uninstall-NgrokGatewayAutostart.ps1 -StopRuntime
-```
-
-这不会删除 DSH 或 ngrok 用户级 Authtoken。若要模拟全新用户，必须先备份并精确列出将移走的网关目录、任务和 ngrok 用户配置，再在维护窗口执行；不能直接递归删除用户目录或 DSH 数据。
+V2 移动层：只有明确手机启用 Phone UI；平板（含 iPad）与桌面使用 DSH 原生界面。遇到布局问题先记录设备型号/系统/浏览器/截图，再决定是否调整；不要用关闭认证或把 DSH 绑到 `0.0.0.0` 的方式绕过。

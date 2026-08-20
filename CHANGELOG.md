@@ -1,0 +1,105 @@
+# Changelog
+
+This project uses a fixed, human-readable release-notes format. Every GitHub
+Release body and every user-facing update note follows the same sections,
+written from what the user will NOTICE — never a raw commit log. The technical
+commit history stays in git; the changelog is for people.
+
+## Format (copy this block for every release)
+
+```text
+## v0.x.y
+
+### 新增
+- ...
+
+### 优化
+- ...
+
+### 修复
+- ...
+
+### 安全
+- ...
+
+### 兼容性
+- ...
+```
+
+Rules:
+
+- Only shipped, user-perceivable changes belong in the notes; drop empty
+  sections rather than leaving them blank.
+- Security-relevant entries must never be omitted or blocked by missing notes
+  (the updater offers them regardless).
+- The updater renders the release body as SANITIZED PLAIN TEXT (HTML is
+  stripped host-side; the settings UI uses React text interpolation).
+
+## Version history
+
+## [0.2.0] - 2026-08-20
+
+首个正式稳定版本：公开 npm 发布（`latest`），外部 RC 验收通过。
+
+### Stable
+
+- 首个正式稳定版 DSH Remote Web Gateway
+- 完成公开 npm RC 外部验收（Windows x64 真实环境 + 外部朋友真实环境）
+- DSH 原生插件：一条命令安装（`dsh plugin --profile web add dsh-remote-web-gateway`）
+- Cloudflare Quick Tunnel：一键开启公网访问，无需公网 IP / 端口转发 / VPS
+- 二维码 / 8 位一次性配对码安全配对（同一张一次性 Ticket 的两种输入方式）
+- 独立设备授权与随时撤销（Device Session / revoke）
+- 可选 GitHub 身份验证
+- 手机专用界面（Phone UI）；平板与桌面保持 DSH 原生界面
+- 自动更新（updater，默认约 24 小时检查一次，应用后需重启生效）
+- 下载网络 / 下载源自动回退（download / proxy / fallback，镜像不降低验证标准）
+- 安全加固（一次性配对、设备会话、loopback 管理 RPC、cloudflared 固定版本 + SHA-256 + Authenticode，详见 THREAT_MODEL）
+
+### Validation
+
+- Windows x64（主要真实验证平台）
+- DeepSeek Harness `0.1.0-rc.7` 开发与验收基线
+- Android 手机真机 PASS
+- 公开 npm 全新安装 PASS
+- 外部朋友 RC 验收 PASS
+- iPhone / iPad 尚未真机验证
+
+## [0.2.0-rc.2] - 2026-08-20
+
+首个公开 npm 预发布（Pre-release）版本；尚未发布到 npm。
+
+### 新增
+- DSH 原生插件：`dsh plugin --profile web add dsh-remote-web-gateway` 一条命令安装，设置页内「远程控制」开关
+- 手机 / 平板浏览器直接访问电脑上的 DeepSeek Harness，无需安装 App
+- Cloudflare Quick Tunnel 一键开启公网访问，无需公网 IP / 路由器端口映射 / VPS
+- 二维码 / 8 位配对码安全配对（同一张一次性 Pairing Ticket 的两种输入方式）
+- 独立设备授权：每台设备独立 Device Session，可逐台或全部撤销
+- 可选 GitHub Device Flow 身份认证（绑定后可用 GitHub 身份登录配对）
+- 自动检查更新（默认约 24 小时一次）与「立即更新」，更新说明随版本展示
+- 下载网络 / 下载源设置：自动（系统 / 环境代理 / 直连）、仅官方源、备用镜像
+
+### 优化
+- 配对二维码只在 Cloudflare Edge 确认隧道可访问（Tunnel Ready）后显示，避免首次扫码遇到 Cloudflare 1033
+- Phone 专用轻量界面（侧边抽屉 + 悬浮按钮 + 触控优化），只对明确手机启用；平板与桌面保持 DSH 原生界面
+- 备用下载镜像只改变传输路径：镜像下载的文件仍执行固定版本 / SHA-256 / 签名验证，不降低验证标准
+- 发布产物为单一自包含 npm 包（核心库随包分发，无 file:/workspace: 依赖）
+
+### 修复
+- 修复设置页重挂载自动生成新配对凭证的问题（凭证只在用户点击「生成新的配对码」或停止后重新开启时更换）
+- 修复首次扫码偶发 Cloudflare 1033：二维码改为在 Tunnel Ready 后才显示
+- 修正配对文案：二维码是一次性配对凭据，公网地址本身不授予访问权限
+
+### 安全
+- 公网地址本身不授予访问权限；只有一次性配对凭据 / 已绑定 GitHub 身份才能换取设备会话
+- 一次性配对凭证 5 分钟有效、单次使用；二维码与 8 位码共享同一张 Ticket，任一种使用后整体作废
+- 设备会话可逐个或全部撤销，撤销持久化且立即生效
+- 管理操作（开启 / 停止、撤销、更新、GitHub 绑定）仅限本机设置页，公网不可达
+- cloudflared 二进制固定版本 + 官方 SHA-256 校验，每次启动复验；损坏缓存自动丢弃重下
+- PATH 中的 cloudflared 必须通过 Authenticode（Cloudflare 签名）才执行，否则回退受管固定版本
+- GitHub 令牌仅存在于内存，身份确认后立即丢弃，绝不落盘
+- 配对凭证状态由插件端权威管理：已使用 / 过期后不再显示二维码 / 配对码 / 倒计时
+
+### 兼容性
+- 正式验证宿主环境：Windows x64；要求 DeepSeek Harness `0.1.0-rc.5` 及以上（当前开发与验收基线 `0.1.0-rc.7`）
+- Android 手机界面已真机视觉验收；iPhone / iPad / 桌面视觉矩阵待人工验收
+- 默认路径为 Cloudflare Quick Tunnel；V1（ngrok 路径）内容已标记为 Legacy

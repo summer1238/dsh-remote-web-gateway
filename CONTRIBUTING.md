@@ -11,7 +11,7 @@ Thanks for considering contributing to DSH Remote Web Gateway. This is a small p
 ## Workflow
 
 1. Fork the repository.
-2. Create a branch with a short, descriptive name (e.g. `fix-ngrok-5504-docs`).
+2. Create a branch with a short, descriptive name (e.g. `fix-cloudflared-docs`).
 3. Make your change in small, reviewable commits.
 4. Run the checks locally (see below).
 5. Open a pull request explaining **what** changed and **why**.
@@ -39,13 +39,13 @@ pnpm run check
 Never commit real credentials or private data, including but not limited to:
 
 - `.env` files
-- ngrok authtokens or tunnel tokens
+- tunnel tokens or credentials (cloudflared authtokens, relay tokens)
 - OAuth client secrets or relay tokens
 - private keys or certificates
 - real email addresses, GitHub user IDs, or public endpoint URLs
 - user session data or DSH conversation content
 
-Use the provided `.env.example` and `deploy/**/*.example` files as templates instead.
+Use the provided `.env.example` as a template instead.
 
 ## Security issues
 

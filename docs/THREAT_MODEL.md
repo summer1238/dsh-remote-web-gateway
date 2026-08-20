@@ -1,51 +1,60 @@
-# 威胁模型
+# 威胁模型（V2）
+
+> 面向普通用户的简明版本在 README「安全」；本文是技术细节。
 
 ## 受保护资产
 
-- DSH 工作区文件、会话、消息、模型与推理配置、工具授权、凭据状态、插件和全局配置。
-- DSH 进程可执行的本机命令、文件读写和网络访问能力。
-- Cloudflare/ngrok Tunnel token、Access/OAuth 应用配置和用户身份会话。
+- **DSH 访问权**：DSH 工作区、会话、消息、模型与推理配置、工具授权、凭据状态、插件和全局配置。
+- **本机能力**：DSH 进程可执行的本机命令、文件读写和网络访问能力。
+- **源码 / 文件**：电脑上的项目源码与开发文件。
+- **模型能力 / API 配额**：已配置的模型与可能被滥用的 API 额度。
+- **配对凭据**：一次性 Pairing Ticket（QR secret / 8 位码）。
+- **设备会话**：设备 cookie 与状态文件。
+- **GitHub 身份**：绑定的不可变数字身份与授权过程。
 
 ## 信任边界
 
-- 互联网和任意网页不可信。
-- Cloudflare Access/Tunnel 是正式参考入口的外部安全依赖；ngrok OAuth/Tunnel 是当前个人试运行入口的外部依赖；本机仍分别验证 Access 断言或每轮随机 relay 凭据。
-- `cloudflared`、网关与 DSH 运行在同一受信电脑，但用不同回环端口和最小权限进程隔离。
-- 已通过 Access 策略且在本地白名单中的用户被授权获得完整 DSH Web UI 能力；这等价于远程操作当前电脑上的 DSH，属于高权限身份。
+```text
+[Internet] --TLS--> [Cloudflare Quick Tunnel] --outbound--> [127.0.0.1 Gateway] --loopback--> [127.0.0.1 DSH]
+```
+
+- 网关与 DSH 不监听公网；电脑没有公网入站端口。
+- 公网 URL 本身**不授予任何权限**（任何人拿到 URL 只能看到配对页，无法进入 DSH）。
+- 认证 = 一次性配对凭据（QR/配对码）或已绑定 GitHub 身份 → 签发 Device Session。
 
 ## 主要威胁与控制
 
 | 威胁 | 控制 | 验证 |
 |---|---|---|
-| 未认证公网访问 | Access 策略、Tunnel 侧 JWT 检查、网关二次验签 | 缺失/伪造/错误 aud/issuer/过期 token 测试 |
-| ngrok 端点被陌生账号登录 | ngrok OAuth + 登录后 identity email/provider user ID 精确拒绝规则；有界会话；本地机器凭据二次校验 | 未授权身份实测、网关缺失/错误 relay token 测试 |
-| DNS rebinding / Host spoof | 公开 Host 精确匹配；DSH 上游固定回环 Host | Host 变体与重复头测试 |
-| CSRF / 恶意网页 WebSocket | Origin 精确匹配、Fetch Metadata 拒绝 cross-site；unsafe/upgrade 强制 Origin | HTTP 与 upgrade 跨站测试 |
-| 恶意网页修改本机会话策略 | 分享页 POST 要求精确回环 Host/Origin、`Sec-Fetch-Site: same-origin`、JSON、小请求体、每进程随机 CSRF token 和人工确认；输入限制 1–168 小时且待处理请求不可覆盖 | 缺失安全头、错误 token、越界与并发提交测试 |
-| 绕过网关直接访问 DSH | DSH 仅绑定 `127.0.0.1`；主机防火墙不得转发该端口 | 监听地址检查 |
-| Tunnel 凭据泄漏 | token 不入仓库；最小范围 Tunnel；Access audience 固定；可轮换 | 敏感信息扫描与部署核查 |
-| ngrok 安装包或已安装工具被替换 | 仅固定 ngrok 官方 HTTPS/Equinox x64 URL；解压后及每次 Setup/入口启动前强制 Authenticode `Valid`、发布者 `ngrok, Inc.` 和 v3 版本检查；不可信文件不执行，失败时不覆盖现有工具 | 假下载、错误签名者拒绝、显式强制替换、运行时先验拒绝和已验证版本复用测试；真实现有二进制复验 |
-| 私有配置 ACL 被污染或不可读 | 已有 `.private` 只读精确校验，失败时不写配置或注册任务；恢复工具固定唯一目标、要求 High-impact 确认并复核两主体 DACL | 临时目录首次/重复恢复、内容保留和独立 ACL 验证；真实恢复仍需人工批准 |
-| Dashboard 截图泄漏 relay 凭据 | 不分享 Traffic Policy 原文或截图；暴露后在维护窗口重建入口以轮换每轮随机 relay 凭据 | 文档检查与受控重启验证 |
-| 身份头冒充 | 验证 JWT 签名、issuer、audience、时间和邮箱；转发前删除头 | 假 JWKS 集成测试 |
-| 请求走私/协议歧义 | Node 标准 HTTP parser；代理库；拒绝非法 upgrade；不拼接原始请求 | 畸形头和连接测试 |
-| 上传导致内存耗尽 | 请求体流式转发，不在网关缓冲；由 DSH 自身上限负责业务限制 | 大 multipart 流测试 |
-| 下载或事件流被截断 | 响应流、EventSource/SSE 与 WebSocket 直接背压转发 | 下载、SSE 首帧/后续帧、WebSocket 长连接/断线测试 |
-| 日志泄密 | 结构化最小日志；只允许事件、方法、去 query 的 path 和 status 等运维字段，不记录敏感头、query、body 或身份值 | 日志断言与扫描；假 API 503 诊断测试 |
-| 点击劫持 | `frame-ancestors 'none'` 与 `X-Frame-Options: DENY` | 响应头测试 |
+| 拿到 URL 的人访问 DSH | 无 cookie → 401；只有配对页 | 无 cookie 公网请求 401 测试 |
+| 活跃配对凭据泄露（有效期内的 QR/码被分享） | 5 分钟 TTL + 一次性认领；凭证在成功使用/过期后立即作废并停止展示；文档明确“未使用的配对码仍是真实凭证，勿分享” | 二次认领 403、过期后无凭据返回测试 |
+| 配对票重放 / 猜测 | 一次性认领（原子）；5 分钟 TTL；8 字符高熵码 + 全局短窗限速 | 二次认领 403、错误码 403、限速 429 测试 |
+| 设备会话被窃取后长期有效 | 逐台/全部撤销；撤销持久化且立即生效；默认 30 天 TTL；raw token 只在 cookie，磁盘只存 SHA-256 | 撤销后旧 cookie 401 测试 |
+| 已授权设备丢失 / 被他人使用 | 电脑端逐台撤销、全部撤销 | 撤销后立即失效测试 + 真人验收 |
+| 公网调用管理操作 | 管理 RPC `authority: 'loopback'`（官方 fence）+ 网关 deny 前缀 404；双重防线 | 9 个管理端点公网 404 测试（带有效 cookie） |
+| 代理 / 转发头伪造 | 代理前删除身份断言/转发头；Host/Origin/Fetch Metadata 栅栏 | 伪造头测试 |
+| WebSocket 认证绕过 | upgrade 前认证 + 同源策略 | 未认证 upgrade 拒绝测试 |
+| cloudflared 供应链被替换 | 固定版本 + 官方 SHA-256 + 大小 + `--version` + Authenticode；每次启动复验；损坏缓存删除重下 | 尺寸/哈希/版本/签名失败路径测试 |
+| PATH 上的假 cloudflared | 必须 Authenticode `Valid` + Cloudflare 签名才执行；否则忽略回退受管固定版本 | fake PATH 未签名 → managed 选中测试 |
+| 恶意下载路径（镜像） | 镜像只是传输路径：下载文件始终执行与官方源相同的固定版本/哈希/签名验证；未通过审计的镜像绝不入表 | 镜像源列表审计 + 下载验证测试 |
+| GitHub 令牌泄露 | 仅内存、单次身份查询后即弃；不落盘/不落日志/不进浏览器 | token 永不出现在盘/日志断言测试 |
+| GitHub 设备码钓鱼（他人发来 Device Code 要求输入/批准） | 绑定流程只在用户主动点击后发起；配对页与设置页明确警示“只批准你本人刚发起的验证” | 文案断言测试 + 真人验收 |
+| 非允许 GitHub 身份登录 | 绑定 = 不可变数字 ID；不匹配 → 403，不签发会话 | wrong-user 403 测试 |
+| 公网攻击者用 GitHub flow 耗尽资源 | 并发上限 4 + 启动限速 5/分钟 + TTL 清理 + 可取消 | 并发/限速/过期测试 |
+| 隧道崩溃后旧地址仍可达 | 崩溃/停止先清除公网来源；旧 URL 失效 | 停止后旧 URL 530、重启后新 URL 可用（真实冒烟） |
+| 远程 Release Notes 注入 HTML | host 剥 HTML/控制字符；UI 仅 React 文本插值，无 innerHTML | sanitize 单测 |
+| 日志泄密 | 结构化最小日志：只允许事件/方法/去 query 的 path/status；不记录秘密、cookie、token | 日志断言测试 |
+| 点击劫持 / 跨站 | `frame-ancestors 'none'`、`X-Frame-Options: DENY`、CSP、CORP、no-store | 响应头测试 |
 
-## 明确不接受
+## 我们防什么 / 降低什么 / 不承诺什么
 
-- DSH 或网关绑定 `0.0.0.0`、公网 IP 或 LAN 地址。
-- Basic Auth、共享长密码、URL token、只检查某个头是否存在，或允许关闭验签。
-- 为了让远程功能通过而移除 DSH 功能、降低 DSH 权限检查，或把真实凭据复制到移动端。
-- 未经人工批准连接真实域名、Access 应用、Tunnel token 或生产 DSH home。
-
-## 剩余风险
-
-- 获准用户拥有与本机 DSH UI 相同的高权限能力；账号接管可导致电脑端代码执行，必须在 Access 层要求强身份和短会话。
-- Cloudflare 是传输与身份元数据处理方；内容在 Cloudflare edge 解 TLS，不是端到端密文。需要对云提供商零内容信任时，应改用设备 VPN 或应用层端到端设计。
-- 浏览器、DSH 和第三方插件的未知漏洞仍可能被已认证用户触发；版本固定、快速撤销 Tunnel 和回滚是必要控制。
-- ngrok 入口由第三方终止 TLS 并执行 OAuth；托管 OAuth 官方定位更适合起步和开发，长期生产应使用自建 OAuth 应用或其他正式入口。免费端点的海外网络可达性和配额也不由本机控制。
-- OAuth 会话上限不等于连接可用性保证：移动系统休眠、网络切换、运营商链路、ngrok 端点或本机进程变化都可能提前断开 HTTP/WebSocket。项目不提供“永不过期”选项，第一版 168 小时上限是本地安全策略而非供应商承诺。
-- Windows 所有权与 DACL 恢复属于高影响本机操作；即使脚本固定目标并保留内容，也必须由电脑主人明确批准，且真实目录可能要求提升权限。未恢复时应保持入口关闭，不能通过授予 Users/Everyone 规避。
+- **我们防什么**：未授权访问（无凭据进不来）；配对票重放与猜测；公网调用管理操作；伪造转发头；未认证 WebSocket；被替换的 cloudflared 二进制；GitHub 设备码钓鱼（通过警示与流程边界）；点击劫持与跨站请求。
+- **我们降低什么**：凭证泄露的长期影响（一次性 + 短 TTL）；设备丢失的影响（逐台撤销、立即生效）；下载路径被劫持的影响（固定哈希 + 签名，镜像不降低标准）。
+- **我们不承诺什么**：
+  - **传输加密终止于 Cloudflare 边缘**；不声称应用层端到端加密。对云提供商零内容信任时应改用设备 VPN 或应用层端到端设计。
+  - 设备会话 cookie 是长期凭据；手机浏览器/系统被攻破时其持有的会话可被滥用——撤销是唯一回收手段。
+  - 获准用户拥有与本机 DSH UI 相同的高权限能力；账号接管可导致电脑端代码执行。
+  - Quick Tunnel hostname 每次启动变化：配对票随 URL 变化全部失效（设计如此，非缺陷）。
+  - GitHub Device Flow 依赖 GitHub 官方端点；官方 OAuth App 未配置时该功能关闭。
+  - 远程端不需要 cloudflared；只有电脑（host）运行它。免费 Quick Tunnel 的可达性与配额不受本机控制。
+  - “绝对安全”“无法被攻击”这类表述不成立，也不属于本项目主张。
