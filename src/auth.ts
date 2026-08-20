@@ -2,6 +2,8 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import type { IncomingHttpHeaders } from 'node:http'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { singleHeader } from './headers.js'
+import { deviceTokenFromCookie, DEVICE_TOKEN_RE } from './device-session.js'
+import type { DeviceSessionStore } from './device-session.js'
 
 export interface AccessPrincipal {
   readonly subject: string
@@ -19,6 +21,10 @@ export interface CloudflareAccessOptions {
 
 export interface TrustedRelayOptions {
   readonly token: string
+}
+
+export interface PairingAuthOptions {
+  readonly sessions: DeviceSessionStore
 }
 
 export const TRUSTED_RELAY_HEADER = 'x-dsh-relay-authorization'
@@ -77,6 +83,28 @@ export function createTrustedRelayAuthenticator(options: TrustedRelayOptions): A
       const actual = createHash('sha256').update(authorization, 'utf8').digest()
       if (!timingSafeEqual(actual, expected)) throw new AuthenticationError()
       return { subject: 'trusted-mtls-relay' }
+    },
+  }
+}
+
+/**
+ * Authenticate a paired browser by its device-session cookie.
+ *
+ * The raw 256-bit token is hashed with SHA-256 and looked up in the device
+ * session store; only the hash is ever persisted. The cookie value itself is
+ * validated for shape before hashing, and duplicate same-name cookies are
+ * rejected so a client cannot smuggle a second candidate value.
+ */
+export function createPairingAuthenticator(options: PairingAuthOptions): Authenticator {
+  return {
+    async authenticate(headers): Promise<AccessPrincipal> {
+      const rawToken = deviceTokenFromCookie(
+        typeof headers.cookie === 'string' ? headers.cookie : undefined,
+      )
+      if (rawToken === undefined || !DEVICE_TOKEN_RE.test(rawToken)) throw new AuthenticationError()
+      const device = await options.sessions.verify(rawToken)
+      if (device === undefined) throw new AuthenticationError()
+      return { subject: `device:${device.id}` }
     },
   }
 }

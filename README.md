@@ -1,213 +1,389 @@
-简体中文 | [English](README_EN.md)
+<div align="right">
+
+简体中文 · [English](README_EN.md)
+
+</div>
 
 # DSH Remote Web Gateway
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Node](https://img.shields.io/badge/Node.js-%5E22.19%20%7C%7C%20%3E%3D24-339933)](https://nodejs.org/)
-[![Host](https://img.shields.io/badge/Host-Windows%20x64-0078D4)](docs/COMPATIBILITY.md)
-[![Version](https://img.shields.io/badge/version-v0.1.0--rc-informational)](#)
+## **手机也能继续用 DeepSeek Harness。**
 
-![Hero](docs/assets/首页Hero图中文.png)
+### **扫个码，电脑上的 DSH 随身带走。**
 
-> 📱 在手机上安全地继续 DeepSeek Harness
+### **链接不是权限 · 一次性配对 · GitHub 身份验证 · 每台设备独立授权、随时撤销**
 
-无需安装 App、无需公网 IP、无需路由器端口映射。Windows 电脑保持运行，用手机或平板浏览器扫码并完成 GitHub OAuth 身份认证，即可访问电脑上正在运行的 DeepSeek Harness Web UI。
+### **无需远程桌面 · 无需 SSH · 无需公网 IP / 端口转发**
 
-DSH Remote Web Gateway **不 Fork DeepSeek Harness，也不重新实现 DSH UI**，而是在认证完成后透明代理原有的 Web UI、HTTP API 与实时通信（WebSocket / SSE），并支持上传与下载。远程端使用的，始终是电脑上正在运行的那套原生 DSH。
+![DSH Remote Web Gateway](docs/assets/hero-zh.png)
+---
 
-> ⭐ 如果这个项目对你有帮助，欢迎点亮右上角的 **Star**，让更多需要它的人看到。
+## **电脑上的 DSH 还在干活，你人已经走了？**
 
-## ✨ 核心亮点
+下班路上，Agent 还在跑任务。
 
-- **📱 手机零安装** — 手机和平板直接用现代浏览器访问，无需安装 App、VPN 或证书。
-- **🔐 GitHub OAuth 身份认证** — 公网 URL 本身不等于拥有访问权限。只有你在本机明确配置的那个 GitHub（或 Microsoft）身份才能进入，其他人一律被拒绝。
-- **🌐 无公网 IP / 无端口映射** — 电脑主动向 ngrok 建立出站隧道，不开放任何入站端口。
-- **🖥️ 原生 DSH Web UI** — 不复制 UI、不维护第二套移动端、不裁剪 DSH 功能，Workspace / Session 体验尽可能与电脑端一致。
-- **🔒 Loopback 安全边界** — 网关与 DSH 都只监听 `127.0.0.1`，本地 DSH 不绑定 `0.0.0.0`。
-- **⚙️ 后台运行与自动恢复** — 通过 Windows 登录计划任务在后台运行，网关/ngrok 异常时自动恢复；它只管理网关与隧道，不替你启动、停止或重启 DSH。
+你只是想掏出手机看看：
 
-## 📱 手机与平板体验
+### **做到哪了？结果出来了吗？**
 
-![手机与平板效果](docs/assets/手机平板效果图.png)
+出门以后，它突然停下来等你确认。
 
-在手机或平板浏览器中直接使用原始 DSH Web UI——Workspace、Session、模型、工具授权、插件与设置都与电脑端一致，无需额外 App。
+或者已经躺床上了，你突然想到：
 
-> 部分窄屏下的字体与控件密度仍在持续优化，详见[兼容性清单](docs/COMPATIBILITY.md)。
+> “刚才那个需求还得补一句。”
 
-## 🚀 快速开始
+你真正想要的其实很简单：
 
-### 1. 环境要求
+### **打开手机，继续使用电脑上正在运行的那个 DeepSeek Harness。**
 
-- Windows x64 电脑（宿主）
-- DeepSeek Harness 已安装，并能通过 `http://127.0.0.1:3080/` 打开
-- Node.js `^22.19` 或 `>=24`
-- pnpm `11.19.0`
-- 一个 ngrok 账号（仅电脑主人需要）
-- 一个 GitHub 账号（用于登录，也可使用 Microsoft）
+**DSH Remote Web Gateway 就是干这个的。**
 
-### 2. 获取代码
+不用把整个 Windows 桌面塞进手机，也不用在手机里重新部署一套 Agent。
 
-```powershell
-git clone https://github.com/summer1238/dsh-remote-web-gateway.git
-cd dsh-remote-web-gateway
+**项目、会话、工具和 Agent 继续留在电脑上。**
+
+## **你只是把 DSH 带在了身边。**
+
+---
+
+## ⭐ [**这个项目刚好解决了你的痛点？给它一个 Star →**](https://github.com/summer1238/dsh-remote-web-gateway)
+
+### **Star 不是安装门槛，也不会影响任何功能。**
+
+### 它只是让我知道：
+
+## **这个项目值得继续维护，也能让更多正在找“手机远程 DSH”的人看到它。**
+
+---
+
+# 🚀 **一条命令，装完就能用**
+
+> 正式 npm 包发布后，使用下面一条命令即可安装。
+
+```bash
+dsh plugin --profile web add dsh-remote-web-gateway
 ```
 
-### 3. 启动 DeepSeek Harness
+### 安装以后：
 
-在 **DSH 项目目录**另开一个终端，并保持它运行：
+## **重启 DSH → 设置 → 远程控制 → 开启远程控制 → 手机扫码**
 
-```powershell
-pnpm dsh web
-```
+**就这么简单。**
 
-### 4. 首次设置
+### 📘 [**第一次用？打开《用户指南》 →**](docs/USER_GUIDE.md)
 
-在本项目目录运行统一向导：
+安装、扫码、第二台设备、撤销权限、更新和常见问题，都在里面一步一步带你完成。
 
-```powershell
-.\scripts\Setup-NgrokGateway.ps1
-```
+### 🤖 [**不想自己装？让 AI 帮你安装 →**](docs/USER_GUIDE.md#让-ai-帮你安装)
 
-按向导完成 ngrok 配置与唯一允许身份设置；脚本会安装签名校验过的 ngrok、按锁文件安装依赖并构建。
+把项目链接和用户指南里准备好的提示词发给 DSH、Codex、Claude Code 或其它 Coding Agent。
 
-### 5. 手机扫码
+**能操作终端的 AI 可以直接协助安装；不能操作电脑的 AI，也可以按照官方文档一步一步带你完成。**
 
-设置完成后，本机分享页会显示二维码。手机/平板关闭 Wi-Fi、使用移动网络扫码。
+---
 
-### 6. 登录
+# **手机里的 DSH，不是“缩小版 Windows”**
+![DSH Remote Web Gateway](docs/assets/mobile-showcase-zh.png)
+传统远程桌面解决的是：
 
-完成 GitHub OAuth 登录，即可进入完整的 DSH Web UI。
+> 怎么把整台电脑搬到手机屏幕里？
 
-> 完整的分步说明、日常操作与边界见[用户指南](docs/USER_GUIDE.md)。
+我们解决的是：
 
-## 🔐 手机访问流程
+> ## **怎么让我离开电脑以后，继续使用 DSH？**
 
-![手机访问流程](docs/assets/手机访问流程图.png)
+电脑上的 Agent 继续工作。
 
-正常路径：
+你在手机上：
+
+### **看进度 · 继续对话 · 查看结果 · 处理需要你确认的操作**
+
+手机看到的是 DSH。
+
+## **不是一个需要疯狂缩放和拖动的 Windows 桌面。**
+
+---
+
+# **你只是想在手机上继续用 DSH，真的需要这么折腾吗？**
+
+### **为了看一眼 Agent，真的要远程整个 Windows？**
+
+不用。
+
+## **只把 DSH 带到手机上。**
+
+### **为了手机连电脑，真的要先买 VPS、配 SSH、改路由器端口？**
+
+默认不用。
+
+## **一键建立 Cloudflare Quick Tunnel。**
+
+### **为了手机使用 DSH，真的要重新部署一套 Agent？**
+
+不用。
+
+## **继续使用电脑上已经运行的 DSH、项目和工具。**
+
+### **为了方便，真的要让一个长期 Token 跟着链接到处跑？**
+
+我们选择了另一种方式：
+
+## **一次性配对 + 独立设备授权 + 随时撤销。**
+
+---
+
+# **能连上只是第一步，安全才是默认设计。**
+
+![DSH Remote Web Gateway](docs/assets/security-model-zh.png)
+
+
+手机远程 DSH 本身并不难。
+
+**反向代理 + 内网穿透**，很快就能让手机打开一个 Web UI。
+
+真正困难的是：
+
+## **谁能进？**
+
+## **凭证泄露以后怎么办？**
+
+## **设备授权以后还能不能收回来？**
+
+因为 DSH 背后不是一个普通网页。
+
+它可能连接着：
+
+**你的项目源码、开发文件、本地工具，以及已经配置好的模型能力。**
+
+如果这是公司的开发电脑，一条设计得过于简单的远程入口，带来的风险也不只是“别人看到一个页面”。
+
+可能暴露的是开发环境。
+
+甚至有人可以不断调用你已经配置好的模型额度。
+
+### **一觉醒来发现 API 额度被刷掉，只是其中比较轻的一种后果。**
+
+所以我们没有把：
+
+> “手机已经能打开”
+
+当成：
+
+> “远程访问已经做完”。
+
+整个访问过程更接近：
 
 ```text
-电脑显示二维码
-  ↓
-手机扫码
-  ↓
-ngrok 免费版首次提示页（可能出现）→ 点击 Visit Site
-  ↓
-GitHub OAuth 登录
-  ↓
-GitHub Device Verification（可能出现）
-  ↓
-认证成功
-  ↓
-DeepSeek Harness 自身首次提示（可能出现）
-  ↓
-进入完整 DSH Web UI
+临时连接
+    ↓
+一次性配对 / GitHub 身份
+    ↓
+独立设备授权
+    ↓
+持续认证
+    ↓
+随时撤销
+    ↓
+DeepSeek Harness
 ```
 
-**关于 ngrok 提示页**：使用 ngrok 免费端点时，浏览器首次访问可能看到 ngrok 自己的安全/防滥用提示页，点击 `Visit Site` 继续即可。该页面由 ngrok 提供，不是本项目的错误页。
+## **链接不是权限。**
 
-**关于 GitHub Device Verification**：在新浏览器或 GitHub 判定为未识别设备时，GitHub **可能**要求设备验证。这属于 GitHub 自身的账号安全机制。本项目不读取你的邮箱与验证码，也不保存 GitHub 密码。
+拿到访问地址，不等于已经获得 DSH 控制权。
 
-## 🧭 工作原理
+## **配对凭证不是长期密码。**
 
-![架构](docs/assets/架构与安全边界图.png)
+首次配对使用一次性凭证，而不是让一个长期万能 Token 跟着二维码和链接到处跑。
+
+## **每台设备独立授权。**
+
+不是所有手机共享同一把长期钥匙。
+
+## **授权可以收回来。**
+
+某台设备不再可信？
+
+**在电脑端撤销它。**
+
+想看完整安全边界、我们防什么以及不防什么：
+
+### 🛡️ [**查看完整《威胁模型》 →**](docs/THREAT_MODEL.md)
+
+---
+
+# **一个反向代理就能搞定的事，为什么我们偏要做这么复杂？**
+
+因为一个最小实现主要解决：
+
+> ## **怎么从外面打开这个网页？**
+
+而我们还想解决：
+
+> ## **怎么让它真正适合长期远程使用？**
+
+所以除了连接，我们还做了：
+
+**一次性配对 · 独立 Device Session · 单设备 / 全设备撤销 · HTTP / WebSocket 访问认证 · 本机管理面隔离 · 可选 GitHub 身份验证**
+
+我们宁愿把这件事做复杂一点。
+
+## **也不愿意把“能打开”误认为“可以放心用”。**
+
+---
+
+# **它到底怎么连接？**
+
+![DSH Remote Web Gateway](docs/assets/architecture-zh.png)
+```text
+手机浏览器
+     │
+     │ HTTPS
+     ▼
+Cloudflare Quick Tunnel
+     │
+     ▼
+DSH Remote Web Gateway
+     │
+     │ 127.0.0.1
+     ▼
+DeepSeek Harness
+```
+
+电脑主动向外建立 Tunnel。
+
+## **DeepSeek Harness 和 Gateway 仍然只监听本机。**
+
+所以默认不需要公网 IP，也不需要给路由器开放新的入站端口。
+
+### 🏗️ [**查看《架构说明》 →**](docs/ARCHITECTURE.md)
+
+---
+
+# **你真正会用到的能力**
+
+### 📱 **Phone 专门适配**
+不是把桌面 UI 硬缩进手机。
+
+### ⚡ **一键 Quick Tunnel**
+默认无需 VPS、SSH 和端口转发。
+
+### 🔐 **一次性扫码 / 8 位配对码**
+第一次设备接入简单直接。
+
+### 📱 **独立设备授权**
+多台设备分别拥有自己的访问权限。
+
+### 🚫 **随时撤销**
+单台设备或者全部设备，都能从电脑端收回权限。
+
+### 🐙 **可选 GitHub 身份验证**
+有需要时可以绑定自己的 GitHub 身份。
+
+### 🌐 **网络自动适配**
+支持系统 / 环境代理，并在官方下载异常时尝试经过验证的备用下载路径。
+
+### 🔄 **更新提醒**
+发现新版本后通知你，由你确认安装，不偷偷重启正在工作的 DSH。
+
+---
+
+# 📚 **文档**
+
+### 📘 [**用户指南**](docs/USER_GUIDE.md)
+**第一次使用，从这里开始。**
+
+里面还准备了可以直接复制给 AI 的安装 / 排障提示词。
+
+### 🧰 [**故障排查**](docs/TROUBLESHOOTING.md)
+Tunnel、下载、配对、网络、更新等常见问题。
+
+### 🛡️ [**威胁模型**](docs/THREAT_MODEL.md)
+我们保护什么、信任什么，以及安全边界在哪里。
+
+### 🏗️ [**架构说明**](docs/ARCHITECTURE.md)
+Quick Tunnel、Gateway、DSH 和设备授权如何组合起来。
+
+### 💻 [**兼容性**](docs/COMPATIBILITY.md)
+哪些平台真实验证过，哪些还没有。
+
+### 🔐 [**Security Policy**](SECURITY.md)
+发现安全问题时，请通过这里报告。
+
+### 📋 [**CHANGELOG**](CHANGELOG.md)
+版本变化与更新内容。
+
+---
+
+# 🤖 **遇到问题，也可以直接把项目链接交给 AI**
 
 ```text
-Phone / Tablet Browser
-  ↓ HTTPS
-ngrok HTTPS 边缘 + GitHub / Microsoft OAuth
-  ↓ 出站加密隧道
-DSH Remote Web Gateway  127.0.0.1:8787
-  ↓
-DeepSeek Harness Web    127.0.0.1:3080
+https://github.com/summer1238/dsh-remote-web-gateway
 ```
 
-网关与 DSH 都只监听回环地址，电脑端没有任何公网入站端口。认证通过后，网关把经过校验的请求透明转发到本地 DSH。
+把：
 
-## 🔐 安全设计
+### **项目链接 + 你的报错 / 截图**
 
-- **GitHub / Microsoft OAuth 身份认证**：由 ngrok 托管 OAuth，网关侧再做机器凭据二次校验。
-- **仅允许明确配置的单一身份**：精确到邮箱或 GitHub 不可变数字 ID，不是“任意登录”。
-- **HTTPS 加密访问**：公网全程走 HTTPS（TLS 加密连接）。注：这是传输层加密，TLS 在 ngrok 边缘终结，本项目不声称应用层端到端加密。
-- **无需公网端口转发**：电脑主动出站连接，不开放入站端口。
-- **DSH 默认保持 loopback**：本地 DSH 只监听 `127.0.0.1`，不绑定 `0.0.0.0`。
-- **网关同源保护**：Host / Origin / Fetch Metadata 校验、身份头清理、安全响应头。
-- **二维码不含任何凭据**：只编码公网访问 URL，不含 GitHub 密码、OAuth 凭据、Cookie、ngrok token 或其他机密。
+一起发给 DSH、Codex、Claude Code 或其它 AI。
 
-详细安全模型见 [Threat Model](docs/THREAT_MODEL.md)。
+告诉它：
 
-## 🐢 性能说明
+> **先阅读本项目 README、User Guide 和 Troubleshooting，再按照项目当前文档帮我排查。**
 
-远程访问的完整链路是「手机浏览器 → 移动网络 → ngrok 边缘 → 隧道 → 电脑网络 → 网关 → DeepSeek Harness」。首次进入 DSH 可能较慢，切换大型 Session 可能等待，远程普遍比 localhost 更容易感知延迟；具体受手机网络、电脑网络、隧道延迟、DSH 自身加载行为和 Session 数据量等因素共同影响。网关本身是透明代理，不主动把慢归因于某一环节。
+### 🤖 [**让 AI 帮你安装 / 排错 →**](docs/USER_GUIDE.md#让-ai-帮你安装)
 
-## 🖥️ 支持平台
+---
 
-| 角色 | 平台 | 状态 |
-|---|---|---|
-| 宿主 | Windows x64 | ✅ 已测试 |
-| 远程客户端 | 现代 Chromium / Safari 系浏览器（桌面 / 手机 / 平板） | ✅ 浏览器访问 |
+# **开源**
 
-> 移动端实机验收仍在补录：Android 已实机完成登录与根页面，iPhone / iPad 尚未逐项验收。详见[兼容性清单](docs/COMPATIBILITY.md)。
+## ☕ 如果它真的帮到了你
 
-## ⚠️ 当前限制
+这个项目会一直保持**免费开源**。
 
-- DeepSeek Harness 本身仍在快速迭代（当前固定基线 `0.1.0-rc.5`），UI 兼容性取决于 DSH Web。
-- 宿主目前仅支持 Windows x64。
-- 公网访问体验依赖 ngrok；免费端的海外边缘对部分国内移动网络可能不稳定。
-- 移动端部分窄屏下的显示体验仍在优化。
-- 手机/平板的原生图片选择（相册/相机）目前是已知缺口，需要后续补丁。
+如果它替你省下了一次远程桌面折腾、一台 VPS，或者只是让你下班以后还能舒服地继续用 DSH——
 
-## 🔧 常见问题
+那就已经值了。
 
-- **`ERR_NGROK_5504`**：OAuth 流程未在限定时间内完成，从分享页当前地址重新发起登录即可。
-- **二维码扫码打不开**：确认本机 `http://127.0.0.1:3080/` 可打开，且分享页状态全部就绪。
-- **GitHub 登录后被拒绝**：登录账号与唯一允许身份不一致，用 `-ForceReconfigure` 更换。
-- **DSH 本地未运行**：承载 `pnpm dsh web` 的终端被关闭，重新启动并保持运行。
-- **Gateway / Tunnel 未就绪**：先运行 `.\scripts\Get-NgrokGatewayStatus.ps1` 查看脱敏状态。
+### 如果你愿意支持后续维护，也可以请我喝杯可乐。❤️
 
-完整排查见 [Troubleshooting](docs/TROUBLESHOOTING.md)。
+**国内用户：微信 / 支付宝**
 
-## 📚 文档
 
-- [用户指南](docs/USER_GUIDE.md) — 首次配置、扫码、日常操作
-- [架构](docs/ARCHITECTURE.md) — 数据路径、透明代理与同源边界
-- [威胁模型](docs/THREAT_MODEL.md) — 安全模型与剩余风险
-- [故障排查](docs/TROUBLESHOOTING.md) — 按症状恢复
-- [兼容性清单](docs/COMPATIBILITY.md) — 浏览器与实机矩阵
-- [运行与运维](docs/OPERATIONS.md) — 开机恢复、日志、停止与卸载
-- [测试与验证](docs/TESTING.md) — 自动化覆盖与结果
-- [项目状态](docs/PROJECT_STATUS.md) — 当前基线
-- [第一版实施方案与路线](docs/RELEASE_V1_PLAN.md) — 范围与后续路线
+<p align="center">
+  <img src="docs/assets/wechat-pay.png" alt="微信赞赏码" width="220" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/alipay-pay.png" alt="支付宝赞赏码" width="220" />
+</p>
 
-## 🗺️ Roadmap
 
-- 完成 iPhone / iPad Safari 的逐项实机验收。
-- 应用并验证移动端图片选择补丁。
-- 优化移动端窄屏体验（非阻断项）。
-- 第一版稳定后评估 Cloudflare Named Tunnel + Access 正式路线。
+### 当然，赞助从来不是使用这个项目的条件，但Star ⭐对项目很重要！
+  
+### 你愿意留下一个 ⭐，我就已经很开心了。
 
-详见 [第一版实施方案](docs/RELEASE_V1_PLAN.md)。
+### 欢迎进群 不止于 Issue、Pull Request、设备兼容性反馈和改进建议，一个好玩好用、友好的VibeCoding交流群！
 
-## 🤝 参与贡献
+**随时分享好用的项目**
 
-欢迎提 Issue 与 PR。请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)；安全问题请走 [SECURITY.md](SECURITY.md)，不要直接公开。
+![DSH Remote Web Gateway](docs/assets/communicate.png)
 
-## 👥 社区交流
+### [**查看 CONTRIBUTING.md →**](CONTRIBUTING.md)
 
-有问题或想交流使用经验？欢迎加入微信群：
+本项目使用 [MIT License](LICENSE)。
 
-<img src="docs/assets/2facc7f9661f2da97dcff7d8e5270d26.png" alt="加入微信群" width="200">
+**DSH Remote Web Gateway 是 DeepSeek 社区开源项目**
 
-## 🙏 致谢
+---
 
-- DeepSeek Harness — 被代理的原生 Web UI
-- [ngrok](https://ngrok.com/) — 公网 HTTPS / OAuth / 隧道
-- [GitHub](https://github.com/) — OAuth 身份提供方与代码托管
+# [⭐ **如果它真的让你离开了电脑，欢迎右上角留下一个 Star**](https://github.com/summer1238/dsh-remote-web-gateway)
 
-## 📄 许可证
+![DSH Remote Web Gateway](docs/assets/continue-work.png)
 
-[MIT License](LICENSE) © 2026 summer1238
 
-## ⚠️ 免责声明
+电脑上的 Agent 继续跑。
 
-本项目是社区开源项目，与 DeepSeek 官方无隶属或官方背书关系。“DeepSeek Harness”及相关名称归其各自权利方所有。
+你已经走出了办公室。
+
+然后从手机里继续把这个任务做完。
+
+## **这就是这个项目存在的意义。**
+
+### ⭐ [**请记得点星 Star DSH Remote Web Gateway，让更多 DSH 用户找到它 →**](https://github.com/summer1238/dsh-remote-web-gateway)

@@ -1,106 +1,87 @@
-# 架构
+# 架构（V2）
 
-## 版本路线
-
-- **第一版当前入口**：ngrok 托管 HTTPS/OAuth → 回环核心网关 → 回环 DSH。当前工作只在该路径上完善首次运行、二维码分享、生命周期和移动端完整验收。
-- **第一版之后的正式路线**：Cloudflare Access → Cloudflare Named Tunnel → 回环核心网关 → 回环 DSH。第一版不创建真实 Cloudflare 资源或购买域名。
-- **条件性备选**：公网 IP + mTLS 仅在真实公网地址、证书自动续期和人工批准均满足时部署，不是第一版默认路线。
-
-三条入口复用同一个透明代理核心和 DSH 同源规范化边界。版本范围、当前缺口、自动化引导和迁移门禁见 [`RELEASE_V1_PLAN.md`](RELEASE_V1_PLAN.md)。
+DSH Remote Web Gateway V2 = **DSH 原生插件**。插件在 DSH 进程内注册管理 RPC，并在本机回环端口启动认证网关；Cloudflare Quick Tunnel 只负责公网传输，**不承担任何认证**。
 
 ## 数据路径
 
 ```text
-Mobile/Desktop Browser
-  HTTPS + Access session
-        |
-Cloudflare Access (identity policy, MFA/session policy)
-        |
-Cloudflare Tunnel edge
-  encrypted outbound tunnel
-        |
-cloudflared on PC (Access JWT pre-validation)
-        |
-127.0.0.1:8787  DSH Remote Web Gateway
-  JWT signature/iss/aud/email verification
-  public same-origin and Fetch Metadata checks
-  identity-header stripping
-  Host/Origin normalization
-        |
-127.0.0.1:3080  official `dsh web`
+Phone / Tablet Browser
+        ↓ HTTPS
+Cloudflare Quick Tunnel（传输层，仅转发；URL ≠ 权限）
+        ↓ 出站加密隧道（电脑主动连接，无入站端口）
+127.0.0.1 Remote Web Gateway（配对 / 设备会话认证）
+        ↓ 仅回环 HTTP 代理
+127.0.0.1 DSH Web（原样透明代理）
+        ↓
+Agent / Session / Tools（DSH 本机能力）
 ```
 
-浏览器只能看到公开 HTTPS origin。电脑端没有公网监听端口：`cloudflared` 主动建立隧道连接，网关和 DSH 都只绑定 IPv4 回环。
+- **Tunnel 是电脑主动出站建立的**：cloudflared 连接 Cloudflare 边缘，电脑没有任何入站端口。
+- **DSH 与网关都只监听 `127.0.0.1`**：无公网监听、无路由器端口转发、无需 VPS。
+- 网关是透明代理：不重写 DSH UI、不设业务白名单、不隐藏功能。
+- 认证覆盖所有 HTTP 请求与 WebSocket upgrade；健康检查走独立回环端口。
 
-## 无域名公网 IP 路径
+## 组件与职责
+
+| 组件 | 说明 |
+|---|---|
+| `plugin`（host） | DSH 插件宿主：解析 DSH_HOME、启动网关、注册 loopback RPC、更新器、GitHub 服务 |
+| Gateway | 回环反向代理 + 配对/设备会话认证 + `/pair` 配对页 |
+| Pairing Service | 一次性配对票（32B secret + 8 位码），单次认领、5 分钟 TTL、全局限速 |
+| Device Session Store | 设备会话（raw token 仅存 cookie；磁盘只存 SHA-256）；可撤销、持久化、默认 30 天 |
+| Public Origin Controller | 隧道 URL 校验后才打开公网来源；隧道停止/崩溃先关闭 |
+| Quick Tunnel Service | cloudflared 生命周期 + 供应链校验（固定版本/SHA-256/Authenticode）|
+| Downloader / 网络适配 | cloudflared 二进制下载：网络路径（自定义代理 → 环境代理 → 系统代理 → 直连）× 下载源（官方源 → 已验证备用镜像）；镜像只是传输路径，验证标准不变 |
+| UpdateService | npm latest 检查 + GitHub notes + `dsh plugin update` 应用 + 版本复验 |
+| GitHubAuthService | Device Flow（空 scope、令牌不落盘、流有界）；绑定身份 = 不可变数字 ID |
+| Phone UI 注入层（client） | 仅当设备分类为明确手机时注入手机样式与抽屉；平板/桌面使用 DSH 原生界面 |
+
+## 管理面（loopback-only）
+
+- 管理 RPC 使用 DSH 官方 loopback 机制（`authority: 'loopback'`，拒绝非 loopback Host/跨站标记）。
+- 网关在公网侧 deny 同一前缀（`deniedPublicPaths`），双重防线：即使持有有效设备会话，公网也无法调用开启/停止/撤销/更新/GitHub 绑定。
+- 公网 GitHub 登录只做一件事：身份匹配允许列表后**签发普通 Device Session**，不暴露任何管理端点。
+
+## 认证模型
 
 ```text
-Mobile Browser + per-device client certificate
-  HTTPS + mandatory mTLS
-        |
-0.0.0.0:443 Direct Edge
-  public server certificate for the IP address
-  client CA verification
-  public same-origin checks
-        |
-127.0.0.1:8787 DSH Remote Web Gateway
-  private relay credential verification
-  repeated same-origin checks and identity-header stripping
-        |
-127.0.0.1:3080 official `dsh web`
+public URL ≠ credential
+QR secret / 8 位码 = 同一张一次性配对凭据（5 分钟，单次认领，任一使用整体作废）
+配对成功 → 长寿命 Device Session（cookie: Secure/HttpOnly/SameSite=Lax，默认 30 天）
+可选：GitHub Device Flow → 身份匹配 → 同样签发 Device Session
 ```
 
-Direct Edge 是独立公网进程，不与核心网关合并监听。最终用户身份由每台设备独立的 mTLS 客户端证书建立；随机 relay token 只认证“受信边缘到回环核心”的机器连接，不作为用户密码。Direct Edge 覆盖客户端同名头，核心网关验证后在进入 DSH 前删除它。
+- **Pairing bootstrap**：首次开启远程控制时，Host 在 Tunnel Ready 后发放唯一初始配对票；二维码内容为 `https://<origin>/pair#<secret>`（secret 只在 URL fragment）。配对页读取 fragment 后先清除再认领，query 串携带凭据一律拒绝。
+- 撤销设备/撤销全部对两种来源的会话统一生效。
+- 隧道停止或 URL 变化时，所有未使用配对票立即失效。
 
-## ngrok 个人试运行路径
+## Quick Tunnel 生命周期
 
-```text
-Mobile Browser
-  HTTPS + Microsoft/GitHub OAuth session
-        |
-ngrok managed HTTPS edge + exact email/provider user ID policy
-  encrypted outbound tunnel
-        |
-127.0.0.1:8787 DSH Remote Web Gateway
-  per-run relay credential verification
-  public same-origin checks and identity-header stripping
-        |
-127.0.0.1:3080 official `dsh web`
-```
+- 开启 → 二进制发现与校验（PATH 候选必须 Authenticode Valid + Cloudflare 签名；缓存每次启动复验固定 SHA-256；损坏自动重下）→ 启动 `cloudflared tunnel --url http://127.0.0.1:<gatewayPort>`（http2、无自动更新）→ **两阶段就绪**：
+  1. hostname 获取（URL 横幅）→ phase `connecting`；
+  2. cloudflared 自身输出 `Registered tunnel connection` → phase `ready`（默认 60 秒超时，超时 fail-closed）。
+- **hostname 获取 ≠ ready**：二维码与初始配对票只在 `ready` 后出现，避免首次请求落在 Cloudflare 尚未注册 connector 的窗口（1033）。
+- 停止：先关闭公网来源再结束进程；崩溃：立即关闭公网来源。无孤儿进程残留。
+- 每次开启获得新的临时 hostname；旧地址与旧配对票随之失效。
 
-ngrok 模式是第一版公网入口，当前承担真实设备验证和单用户个人使用。Traffic Policy 的 OAuth action 成功后继续执行精确身份拒绝规则，再先删后加私有 relay header，防止客户端通过重复头冒充边缘。核心不信任“头存在”，而是校验每次启动生成的 256 bit 随机值；浏览器看不到该值。登录任务监督器管理 ngrok 与网关进程恢复，但不管理 DSH。首次运行向导、二维码分享页和真实当前监督器整合已经实现并验证；等价新电脑安装仍待完成，因此不能描述为已经完成一键安装验收。
+## 运行时状态（持久化）
 
-本机分享服务另提供一个刻意收窄的会话策略控制面：页面先取得每进程随机 CSRF token，再以精确回环 Host/Origin、同源 Fetch Metadata 和 JSON POST 提交 1–168 小时的无操作/最长会话值。服务只原子写入临时请求；监督器消费请求、原子更新私有配置并重建 ngrok/核心入口和 relay 凭据。该流程会造成短暂远程断线，但不触碰 DSH。设置停止、卸载和身份规则不属于此控制面。
+- 状态与缓存目录位于 DSH_HOME 下的插件目录（Windows 上 ACL 限制为当前用户 + SYSTEM）：
+  - `devices.json`：设备会话（只存 SHA-256，绝无 raw token）；
+  - `github-auth.json`：绑定的 GitHub 身份（只存不可变数字 ID，绝无令牌）；
+  - `update-state.json`：更新检查时间与最近看到版本；
+  - `network-config.json`：下载网络/下载源设置；
+  - `bin/cache/`：受管 cloudflared 二进制缓存。
+- 状态文件损坏时 fail-closed（插件报 `startup-failed`，不静默清空设备列表）。
 
-## 透明代理范围
+## 安全边界要点
 
-认证完成后，除网关进程自己的独立健康端口外，公开 origin 的所有 path、query、HTTP method、请求体和响应体都交给 DSH。该规则覆盖当前已知的 SPA 资源、`/plugins/*`、`/api/*`、两条 WebSocket、开发态 `/plugins/events` EventSource/SSE，以及未来由同一 origin 增加的通信通道；网关不维护 DSH 功能列表。
+- 非回环监听：无。路由器端口转发：无。公网入站端口：无。
+- 进入 DSH 的请求已删除身份断言/转发头；Host/Origin/Fetch Metadata 栅栏与回环同源规范化保持一致。
+- 公网 HTTPS 只在 Cloudflare 边缘终结（传输层加密）；本项目不声称应用层端到端加密。
+- 管理面（开启/停止、撤销、更新、GitHub 绑定）公网不可达。
+- 详细风险与剩余项见 [THREAT_MODEL.md](THREAT_MODEL.md)。
 
-## 双重请求验证
+## Legacy V1
 
-Cloudflare Access 是第一层授权。`cloudflared` 配置 `originRequest.access.required`，在转给本机网关前验证应用 token。网关再使用 Cloudflare 团队 JWKS 验证 `Cf-Access-Jwt-Assertion` 的签名、issuer、audience、有效期、token type 和本地邮箱白名单。任何网络、JWKS 或解析错误都拒绝请求。
-
-网关在 HTTP 与 WebSocket upgrade 上使用相同策略：
-
-1. `Host` 必须精确等于配置的公开 HTTPS authority。
-2. `Sec-Fetch-Site: cross-site` 一律拒绝。
-3. 存在 `Origin` 时必须精确等于公开 origin；所有非安全 HTTP method 和 WebSocket 必须携带该 Origin。
-4. JWT 验证通过后才允许连接上游。
-
-## DSH 信任栅栏适配
-
-DSH 当前把一部分高权限 RPC 固定为回环 Host，并要求 Origin 与 Host 一致。网关在完成公开侧认证和同源校验后，将上游 `Host` 设为 `127.0.0.1:<dsh-port>`，将存在或必需的 `Origin` 设为该上游 origin。来自 Cloudflare/客户端的身份断言、Cookie、Authorization 和转发身份头不会传入 DSH。
-
-该适配不扩大未认证可达面：网关源站只监听回环，所有 HTTP 和 upgrade 都在连接 DSH 前 fail closed。它只让已经通过网关授权的浏览器获得与电脑本地浏览器相同的完整 DSH 能力。
-
-## 生命周期与失败语义
-
-- 启动先验证全部配置，再建立监听；缺失或不安全配置直接退出。
-- DSH 不可达时 HTTP 返回不含内部细节的 502，WebSocket 握手关闭。
-- 收到终止信号后停止接收新连接，关闭空闲连接并在有界宽限期后销毁遗留 socket。
-- 日志不记录查询、请求/响应体、Cookie、JWT、Authorization、邮箱或 DSH 内容。
-- Windows 登录任务以当前用户 Limited 权限运行监督器；故障恢复轮换机器凭据，不停止或重启 DSH。
-
-## 参考部署与可替换边界
-
-实现提供 Cloudflare Access assertion 与 trusted relay 两个核心认证适配器；Direct Edge mTLS 和 ngrok OAuth 都只能在完成各自用户/设备认证后使用后者。代理核心、同源策略和 DSH 规范化独立于入口；不得增加“跳过认证”模式。公网 IP 模式仅在强制 mTLS、可信服务器证书、证书自动续期和回环核心同时成立时允许部署。第一版固定使用 ngrok 托管 OAuth；第一版稳定后再评估 Cloudflare Named Tunnel + Access 或自建 OAuth，真实迁移必须重新完成外部账户和安全门禁。
+V1 的 ngrok 架构（ngrok 托管 OAuth + 回环核心 + Windows 登录任务监督器）不再作为默认路径；历史细节见 V1 文档（已标记 Legacy）。

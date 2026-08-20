@@ -1,5 +1,7 @@
 /** Strict startup configuration for the loopback-only gateway. */
 
+import { isAbsolute } from 'node:path'
+
 export interface CloudflareAccessAuthConfig {
   readonly mode: 'cloudflare-access'
   readonly issuer: URL
@@ -12,7 +14,25 @@ export interface TrustedRelayAuthConfig {
   readonly token: string
 }
 
-export type GatewayAuthConfig = CloudflareAccessAuthConfig | TrustedRelayAuthConfig
+export interface PairingAuthConfig {
+  readonly mode: 'pairing'
+  /** Absolute state-file path; required so the gateway never writes into the checkout. */
+  readonly deviceSessionFile: string
+  readonly deviceMax: number
+  readonly sessionTtlMs: number
+  readonly ticketTtlMs: number
+  readonly ticketMax: number
+  readonly claimRateLimit: number
+  readonly claimRateWindowMs: number
+}
+
+export interface QuickTunnelConfig {
+  /** Absolute cache directory for the cloudflared binary (injected, never hard-coded). */
+  readonly cacheDir: string
+  readonly startTimeoutMs: number
+}
+
+export type GatewayAuthConfig = CloudflareAccessAuthConfig | TrustedRelayAuthConfig | PairingAuthConfig
 
 export interface GatewayConfig {
   readonly listenHost: '127.0.0.1'
@@ -21,6 +41,15 @@ export interface GatewayConfig {
   readonly upstream: URL
   readonly publicOrigin: URL
   readonly auth: GatewayAuthConfig
+  /**
+   * Path prefixes the PUBLIC entry may never reach, even with a valid device
+   * session. The gateway answers 404 before authentication so the endpoints
+   * are indistinguishable from missing. The DSH plugin registers its
+   * management RPC under `/api/dsh-remote` and lists that prefix here: the
+   * management plane is loopback-only even though the proxy rewrites Host to
+   * the loopback upstream. V1 modes leave this unset.
+   */
+  readonly deniedPublicPaths?: readonly string[]
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -87,6 +116,49 @@ export function relayToken(raw: string): string {
   return raw
 }
 
+function integerSetting(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  fallback: number,
+  minimum: number,
+  maximum: number,
+): number {
+  const raw = env[name] ?? String(fallback)
+  if (!/^\d+$/.test(raw)) {
+    throw new Error(`${name} must be an integer between ${String(minimum)} and ${String(maximum)}`)
+  }
+  const value = Number(raw)
+  if (value < minimum || value > maximum) {
+    throw new Error(`${name} must be an integer between ${String(minimum)} and ${String(maximum)}`)
+  }
+  return value
+}
+
+function pairingConfig(env: NodeJS.ProcessEnv): PairingAuthConfig {
+  const file = required(env, 'DEVICE_SESSION_FILE')
+  if (!isAbsolute(file)) throw new Error('DEVICE_SESSION_FILE must be an absolute file path')
+  return {
+    mode: 'pairing',
+    deviceSessionFile: file,
+    deviceMax: integerSetting(env, 'DEVICE_SESSION_MAX', 20, 1, 1000),
+    sessionTtlMs: integerSetting(env, 'DEVICE_SESSION_TTL_DAYS', 30, 1, 365) * 24 * 60 * 60_000,
+    ticketTtlMs: integerSetting(env, 'PAIRING_TICKET_TTL_SECONDS', 300, 30, 3600) * 1000,
+    ticketMax: integerSetting(env, 'PAIRING_MAX_TICKETS', 100, 10, 10000),
+    claimRateLimit: integerSetting(env, 'PAIRING_CLAIM_RATE_PER_MINUTE', 60, 1, 1000),
+    claimRateWindowMs: 60_000,
+  }
+}
+
+/** Quick Mode tunnel configuration (standalone; V1 modes never touch it). */
+export function loadQuickTunnelConfig(env: NodeJS.ProcessEnv = process.env): QuickTunnelConfig {
+  const cacheDir = required(env, 'QUICK_TUNNEL_CACHE_DIR')
+  if (!isAbsolute(cacheDir)) throw new Error('QUICK_TUNNEL_CACHE_DIR must be an absolute directory path')
+  return {
+    cacheDir,
+    startTimeoutMs: integerSetting(env, 'QUICK_TUNNEL_START_TIMEOUT_MS', 30000, 5000, 120000),
+  }
+}
+
 function authConfig(env: NodeJS.ProcessEnv): GatewayAuthConfig {
   const mode = required(env, 'GATEWAY_AUTH_MODE')
   if (mode === 'cloudflare-access') {
@@ -105,7 +177,10 @@ function authConfig(env: NodeJS.ProcessEnv): GatewayAuthConfig {
     const token = relayToken(required(env, 'TRUSTED_RELAY_TOKEN'))
     return { mode, token }
   }
-  throw new Error('GATEWAY_AUTH_MODE must be cloudflare-access or trusted-relay')
+  if (mode === 'pairing') {
+    return pairingConfig(env)
+  }
+  throw new Error('GATEWAY_AUTH_MODE must be cloudflare-access, trusted-relay, or pairing')
 }
 
 /** Parse all deployment inputs and reject unsafe topology before any socket binds. */
