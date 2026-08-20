@@ -37,6 +37,33 @@ Rules:
 
 ## Version history
 
+## [0.2.0] - 2026-08-20
+
+首个正式稳定版本：公开 npm 发布（`latest`），外部 RC 验收通过。
+
+### Stable
+
+- 首个正式稳定版 DSH Remote Web Gateway
+- 完成公开 npm RC 外部验收（Windows x64 真实环境 + 外部朋友真实环境）
+- DSH 原生插件：一条命令安装（`dsh plugin --profile web add dsh-remote-web-gateway`）
+- Cloudflare Quick Tunnel：一键开启公网访问，无需公网 IP / 端口转发 / VPS
+- 二维码 / 8 位一次性配对码安全配对（同一张一次性 Ticket 的两种输入方式）
+- 独立设备授权与随时撤销（Device Session / revoke）
+- 可选 GitHub 身份验证
+- 手机专用界面（Phone UI）；平板与桌面保持 DSH 原生界面
+- 自动更新（updater，默认约 24 小时检查一次，应用后需重启生效）
+- 下载网络 / 下载源自动回退（download / proxy / fallback，镜像不降低验证标准）
+- 安全加固（一次性配对、设备会话、loopback 管理 RPC、cloudflared 固定版本 + SHA-256 + Authenticode，详见 THREAT_MODEL）
+
+### Validation
+
+- Windows x64（主要真实验证平台）
+- DeepSeek Harness `0.1.0-rc.7` 开发与验收基线
+- Android 手机真机 PASS
+- 公开 npm 全新安装 PASS
+- 外部朋友 RC 验收 PASS
+- iPhone / iPad 尚未真机验证
+
 ## [0.2.0-rc.2] - 2026-08-20
 
 首个公开 npm 预发布（Pre-release）版本；尚未发布到 npm。

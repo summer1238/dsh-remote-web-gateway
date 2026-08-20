@@ -151,8 +151,6 @@ DeepSeek Harness 0.1.0-rc.7
 
 # 2. 一条命令安装
 
-> 正式 npm 包发布后，使用下面一条命令即可安装。
-
 ```bash
 dsh plugin --profile web add dsh-remote-web-gateway
 ```
@@ -734,7 +732,7 @@ Ticket 已被使用。
 
 ## 检查更新显示「暂时无法检查更新」
 
-如果当前版本还没有正式发布到 npm，或者 npm 当前不可达，可能出现这个提示。
+如果 npm registry 当前不可达（或你安装的是未发布到 registry 的本地构建包），可能出现这个提示。
 
 这不会影响：
 

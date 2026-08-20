@@ -20,13 +20,12 @@ first-class concern.
 
 ## Supported versions
 
-The project is under active development and has not yet published a stable
-release to npm. Currently supported:
+Stable releases are published to npm (`dsh-remote-web-gateway`). Currently supported:
 
+- the latest stable release — `0.2.0`, listed on the [Releases](https://github.com/summer1238/dsh-remote-web-gateway/releases) page
 - the latest commit on the `main` branch
-- the current release candidate published for acceptance (`0.2.0-rc.x`)
 
-Once a public release exists, it will be listed on the [Releases](https://github.com/summer1238/dsh-remote-web-gateway/releases) page and this section will be updated.
+Earlier release candidates (`0.2.0-rc.x`) remain on npm for reference but are superseded by the stable release.
 
 ## Reporting a vulnerability
 

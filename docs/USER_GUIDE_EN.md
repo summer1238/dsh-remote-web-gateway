@@ -149,8 +149,6 @@ If you are on a newer version, check the plugin's Compatibility doc to be safe.
 
 # 2. One-command install
 
-> Once the official npm package is released, install with this single command:
-
 ```bash
 dsh plugin --profile web add dsh-remote-web-gateway
 ```
@@ -730,7 +728,7 @@ Don't fix it by:
 
 ## Update check says "Update check is unavailable"
 
-If the current version is not yet published to npm, or npm is unreachable, you may see this.
+If the npm registry is unreachable (or you installed a local build that was never published to the registry), you may see this.
 
 It doesn't affect:
 

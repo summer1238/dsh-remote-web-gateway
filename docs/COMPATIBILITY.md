@@ -8,7 +8,7 @@
 ## 固定源码基线
 
 - DSH 固定源码（本机验收基线）：`99f6f02fecdb7dff40c3fbc9470f5907c29f74ca`（tag `dsh-v0.1.0-rc.7`）
-- DSH Remote Web Gateway V2：`0.2.0-rc.2`（首个公开 npm 预发布，尚未发布 npm）
+- DSH Remote Web Gateway V2：`0.2.0`（首个正式稳定版，已发布 npm `latest`）
 - 插件兼容声明（peer）：DSH `0.1.0-rc.5+` 客户端包 / cordis `^4.0.1`
 
 ## Host（运行插件 + 隧道的电脑）

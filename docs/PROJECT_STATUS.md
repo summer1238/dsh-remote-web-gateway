@@ -1,13 +1,12 @@
 # 项目状态（V2）
 
-> 最后更新：2026-08-20（V2 Release Candidate `0.2.0-rc.2` — R09 Release Branch & RC Prep）
+> 最后更新：2026-08-20（V2 Stable `0.2.0` — R11 Stable Release）
 
 ## 当前阶段
 
-- **阶段：V2 Release Candidate** — `0.2.0-rc.2`，面向项目负责人真机 + UI 人工验收。
-- **状态：RC 就绪（自动化全部通过 + 真实 Quick Tunnel E2E PASS）；核心人工门禁已 PASS**（R06C4B 3208 已 PASS；R06C4C1 3209 已 PASS；R06C4D 3211 已 PASS：真机 QR 一出现立刻扫码 → 无 1033 → Phone UI → 停止无孤儿）。剩余人工验收：iPhone / iPad / Desktop 视觉矩阵（见 COMPATIBILITY.md）。
-- 本轮（R08）为 **V2 Release Cleanup**：中文 README / USER_GUIDE 人工定稿同步英文、图片同步（复用同一套中文 UI 图片）、用户安装文案收口（正式用户只保留一条安装命令）、V1 遗留运行时代码 / 脚本 / 部署模板 / 旧资产清理审计。业务代码零改动（仅移除 V1 遗留运行时文件与失效脚本）。
-- 当前是**发布候选轮，不是正式发布轮**：`git commit` / `git push` / `npm publish` / GitHub Release 全部 BLOCKED。
+- **阶段：V2 正式稳定版** — `0.2.0`（npm `latest`），首个正式发布版本。
+- **状态：Stable Release 完成**。RC `0.2.0-rc.2` 外部灰测 PASS（owner 验收 + 朋友真实环境验收），全部 Stable Release Gate 通过；`release/v0.2.0` 已并入 `main`；annotated tag `v0.2.0` 已创建并推送；npm `latest: 0.2.0`（`rc: 0.2.0-rc.2`）；GitHub 正式 Release 已创建。
+- 剩余人工验收：iPhone / iPad / Desktop 视觉矩阵（见 COMPATIBILITY.md）——不影响 Stable 发布。
 
 ## 已确认事实（V2）
 
@@ -67,21 +66,9 @@ R06C4B（3208）✅、R06C4C1（3209）✅、R06C4D（3211）✅ 均已 PASS；�
 ## R08 — V2 Release Cleanup
 
 - 中文 README / USER_GUIDE（维护者 R07 后人工定稿 + 已插入最终图片）为内容基线；英文 README_EN / USER_GUIDE_EN 结构、章节顺序、卖点、安全边界、图片位置全部对齐（复用同一套中文 UI 图片，不复制、不新建 *-en.png）。
-- 用户安装文案收口：README / README_EN / USER_GUIDE / USER_GUIDE_EN 主安装路径只保留 `dsh plugin --profile web add dsh-remote-web-gateway` 一条命令；RC / tgz / 测试安装方式不再出现在用户文档（见下方「RC 测试版安装」）。
+- 用户安装文案收口：README / README_EN / USER_GUIDE / USER_GUIDE_EN 主安装路径只保留 `dsh plugin --profile web add dsh-remote-web-gateway` 一条命令；RC / tgz / 测试安装方式不再出现在用户文档（见下方「RC 历史安装记录」）。
 - V1 遗留清理（证据确认后删除，业务代码零改动）：V1 运行时 `src/`（direct-edge / share-server / session-policy 簇）7 文件、V1 测试 7 文件、`scripts/` 16 个 ngrok/生命周期 PS1、`deploy/` 3 个部署模板、`patches/`（rc.5 图片选择器补丁）、`assets/ngrok-authtoken-guide.png`、`docs/assets/首页Hero图英语.png`（维护者已决定不保留英文图片套）、root `qrcode` / `@types/qrcode` 依赖与 4 个 V1 入口脚本；root `build` 改为先清空 `dist/` 再编译，避免 V1 残留进入发布包。
 - 验证：Root typecheck / 236 测试 / build PASS；Plugin verify / 151 测试 / build + client-boundary PASS；`npm pack --dry-run` 无 V1 文件、无 sourcemap。
-
-## RC 测试版安装（维护者 / 验收用）
-
-正式 npm 发布前，RC 安装说明只保留在这里（以及 GitHub prerelease notes），**不进入**普通用户 README / USER_GUIDE：
-
-```bash
-dsh plugin --profile web add dsh-remote-web-gateway@0.2.0-rc.2
-```
-
-- `0.2.0-rc.2` 为首个公开 npm 预发布（Pre-release）；npm registry 当前（2026-08-20 核实）无该包。R09 已在 `release/v0.2.0` 分支完成 rc.2 提交与全部发布前 Gate；真正 `npm publish` / `git push` / GitHub Pre-release 需 owner 批准后在网络发布轮执行。
-- 本地构建包 / 验收安装按各轮验收报告（reports 目录）中的 clean-install 步骤执行。
-- 普通用户安装路径见 [README](../README.md) / [USER_GUIDE](USER_GUIDE.md)，只展示稳定命令。
 
 ## R09 — Release Branch & RC Prep
 
@@ -90,6 +77,29 @@ dsh plugin --profile web add dsh-remote-web-gateway@0.2.0-rc.2
 - 版本：root / plugin 均升级到 `0.2.0-rc.2`；CHANGELOG 新增 `[0.2.0-rc.2] - 2026-08-20` 用户条目；COMPATIBILITY / 本文件版本表述同步。
 - 发布前 Gate 全部 PASS（root/plugin typecheck·test·build、`npm pack --dry-run`、docs links/anchors、卫生扫描）；`npm publish` / push / GitHub Pre-release 待 owner 批准后执行。
 - 理想本地结构：`main` → V1 HEAD；`maintenance/v1` → V1 HEAD；tag `v0.1.0` → V1 HEAD；`release/v0.2.0` → V2 RC commit。
+
+## R10 — 首个公开 RC 网络发布
+
+- 已推送：`maintenance/v1`（→ V1 HEAD `b034d2e`）、annotated tag `v0.1.0`（→ `b034d2e`）、`release/v0.2.0`（→ `85304d8`）、annotated tag `v0.2.0-rc.2`（→ `85304d8`）。`main` 保持 `b034d2e` 未动。
+- `dsh-remote-web-gateway@0.2.0-rc.2` 已真实发布到 npm registry（owner 终端 OTP 发布），dist-tags：`latest: 0.2.0-rc.2`（npm 首次发布自动创建，owner 接受临时重叠）+ `rc: 0.2.0-rc.2`。
+- registry 全新安装链验证 PASS；GitHub Pre-release `v0.2.0-rc.2` 已由 owner 创建（prerelease=True、assets=0）。
+
+## R11 — v0.2.0 Stable Release
+
+- **RC 验收结论（owner 正式宣布）**：`v0.2.0-rc.2` 外部灰测 **PASS**。朋友真实环境：通过 npm Registry 一键安装 rc.2 → 插件正常加载 → Remote Control 正常开启 → 手机连接正常 → 配对正常 → Device Session 正常 → 凭证 / 设备授权可正常撤销。
+- 灰测期间曾出现一次安装异常，最终根因：**朋友的 DSH 本体源码此前被其它第三方插件修改**，处于非官方 / 被修改状态；恢复官方 DSH 后 rc.2 安装与运行全部正常。**该问题不是 dsh-remote-web-gateway RC 缺陷，不阻塞 stable**（已同步到 TROUBLESHOOTING.md 排障说明）。
+- 本轮完成：版本收口 `0.2.0`、四个用户文档收口（只保留 Stable 安装命令）、CHANGELOG 正式化、Stable Release Gate 全部 PASS、`release/v0.2.0` 并入 `main`（merge commit `release: v0.2.0`）、annotated tag `v0.2.0`、npm stable 发布（`latest: 0.2.0`）、Updater RC → Stable 路径验证 PASS、GitHub 正式 Release 创建。
+
+## RC 历史安装记录（维护者 / 历史参考）
+
+RC 精确安装命令只作为**历史记录**保留在这里（以及 CHANGELOG 历史条目与 GitHub Pre-release `v0.2.0-rc.2`），**不再进入**普通用户 README / USER_GUIDE：
+
+```bash
+dsh plugin --profile web add dsh-remote-web-gateway@0.2.0-rc.2
+```
+
+- `0.2.0-rc.2` 为首个公开 npm 预发布（Pre-release），已被正式稳定版 `0.2.0`（npm `latest`）取代；npm registry 仍保留 rc.2（不删除，作为历史版本供回退参考）。
+- 普通用户安装路径见 [README](../README.md) / [USER_GUIDE](USER_GUIDE.md)，只展示稳定命令。
 
 ## Legacy V1 状态
 

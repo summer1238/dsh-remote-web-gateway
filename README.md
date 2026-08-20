@@ -57,8 +57,6 @@
 
 # 🚀 **一条命令，装完就能用**
 
-> 正式 npm 包发布后，使用下面一条命令即可安装。
-
 ```bash
 dsh plugin --profile web add dsh-remote-web-gateway
 ```

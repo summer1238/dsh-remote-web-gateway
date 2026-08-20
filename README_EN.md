@@ -57,8 +57,6 @@ No need to squeeze your whole Windows desktop into a phone, and no need to deplo
 
 # 🚀 **One command, and you're ready**
 
-> Once the official npm package is released, install with this single command:
-
 ```bash
 dsh plugin --profile web add dsh-remote-web-gateway
 ```
