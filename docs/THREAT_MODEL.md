@@ -32,6 +32,7 @@
 | 设备会话被窃取后长期有效 | 逐台/全部撤销；撤销持久化且立即生效；默认 30 天 TTL；raw token 只在 cookie，磁盘只存 SHA-256 | 撤销后旧 cookie 401 测试 |
 | 已授权设备丢失 / 被他人使用 | 电脑端逐台撤销、全部撤销 | 撤销后立即失效测试 + 真人验收 |
 | 公网调用管理操作 | 管理 RPC `authority: 'loopback'`（官方 fence）+ 网关 deny 前缀 404；双重防线 | 9 个管理端点公网 404 测试（带有效 cookie） |
+| 公开目录浏览通道被滥用 | `/dsh-workspace-browse` 是**设备会话鉴权**的公开只读通道（非 loopback-only、非 deny 前缀）：仅 `list` 原语；缺省请求返回虚拟计算机根（Windows 逻辑盘清单），显式目录请求仍要求 fully-qualified path，并保持单层有界窗口 1000 项 + `truncated`、隐藏项平台约定与 AbortSignal；无 create/delete/modify；经网关对每个公开请求执行配对 / 设备会话认证 | R14/R14.3 单测 + 移动验收（撤销全部设备后同一请求 401） |
 | 代理 / 转发头伪造 | 代理前删除身份断言/转发头；Host/Origin/Fetch Metadata 栅栏 | 伪造头测试 |
 | WebSocket 认证绕过 | upgrade 前认证 + 同源策略 | 未认证 upgrade 拒绝测试 |
 | cloudflared 供应链被替换 | 固定版本 + 官方 SHA-256 + 大小 + `--version` + Authenticode；每次启动复验；损坏缓存删除重下 | 尺寸/哈希/版本/签名失败路径测试 |

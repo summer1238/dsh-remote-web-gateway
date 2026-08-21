@@ -1,11 +1,11 @@
 # 项目状态（V2）
 
-> 最后更新：2026-08-20（V2 Stable `0.2.0` — R11 Stable Release）
+> 最后更新：2026-08-21（v0.2.1 Stable Release Closure — R17）
 
 ## 当前阶段
 
-- **阶段：V2 正式稳定版** — `0.2.0`（npm `latest`），首个正式发布版本。
-- **状态：Stable Release 完成**。RC `0.2.0-rc.2` 外部灰测 PASS（owner 验收 + 朋友真实环境验收），全部 Stable Release Gate 通过；`release/v0.2.0` 已并入 `main`；annotated tag `v0.2.0` 已创建并推送；npm `latest: 0.2.0`（`rc: 0.2.0-rc.2`）；GitHub 正式 Release 已创建。
+- **阶段：V2 `0.2.1`（Mobile Experience Update）发布准备完成** — 功能开发（R13/R14/R14.2/R14.3）与人工真机/仿真验收全部 PASS；Release Closure（R17）完成；`npm publish` / push / GitHub Release 待 owner 批准后执行。
+- **状态：Stable Release 待发布**。`0.2.1` 版本已收口；CHANGELOG 正式化；`0.2.1-rc.1` 移动体验真机/仿真验收（Android 手机 + 平板视觉 PASS）完成。当前 npm `latest: 0.2.0`（稳定版），发布后 `latest: 0.2.1`。
 - 剩余人工验收：iPhone / iPad / Desktop 视觉矩阵（见 COMPATIBILITY.md）——不影响 Stable 发布。
 
 ## 已确认事实（V2）
@@ -21,7 +21,7 @@
 ## 自动化验证基线
 
 - Root：typecheck PASS · 236/236 测试 · build PASS（R08 移除 7 个 V1 测试文件后的计数）
-- Plugin：verify（host+client）PASS · 151/151 测试 · build + client-boundary PASS
+- Plugin：verify（host+client）PASS · 222/222 测试 · build + client-boundary PASS
 - `npm pack`：tarball 审计通过（LICENSE/NOTICE/lib/client/vendor/cordis.patch/package.json；无 maps/绝对路径/file:/workspace:/link:/node_modules/tests/secret）
 - 隔离 scratch 安装 + 真实 DSH 加载：PASS（`0.2.0-rc.1`）
 
@@ -89,6 +89,34 @@ R06C4B（3208）✅、R06C4C1（3209）✅、R06C4D（3211）✅ 均已 PASS；�
 - **RC 验收结论（owner 正式宣布）**：`v0.2.0-rc.2` 外部灰测 **PASS**。朋友真实环境：通过 npm Registry 一键安装 rc.2 → 插件正常加载 → Remote Control 正常开启 → 手机连接正常 → 配对正常 → Device Session 正常 → 凭证 / 设备授权可正常撤销。
 - 灰测期间曾出现一次安装异常，最终根因：**朋友的 DSH 本体源码此前被其它第三方插件修改**，处于非官方 / 被修改状态；恢复官方 DSH 后 rc.2 安装与运行全部正常。**该问题不是 dsh-remote-web-gateway RC 缺陷，不阻塞 stable**（已同步到 TROUBLESHOOTING.md 排障说明）。
 - 本轮完成：版本收口 `0.2.0`、四个用户文档收口（只保留 Stable 安装命令）、CHANGELOG 正式化、Stable Release Gate 全部 PASS、`release/v0.2.0` 并入 `main`（merge commit `release: v0.2.0`）、annotated tag `v0.2.0`、npm stable 发布（`latest: 0.2.0`）、Updater RC → Stable 路径验证 PASS、GitHub 正式 Release 创建。
+
+## R15 — v0.2.1 Release Preparation Audit（只读）
+
+- 只读审计确认 R13/R14 改动面完整（8 文件修改 + 6 新增路径，+392/−27）；HEAD 仍为 `acb7b38`（`release: v0.2.0`）。
+- 唯一范围外改动 `docs/assets/social-preview.png`（发布提交后约 2 小时被压缩优化，1.5MB→236KB）经 owner 决策**还原为 HEAD 版本**，不进入 v0.2.1。
+- 验证基线实测：root typecheck + 236/236、plugin verify + 192/192、build + client-boundary、pack 65 文件全部 PASS；结论无代码/测试阻塞。
+
+## R16 — v0.2.1-rc.1 准备（Mobile Experience Update）
+
+- 版本：root / plugin 均升级到 `0.2.1-rc.1`；CHANGELOG 新增 `[0.2.1-rc.1] - 2026-08-21` 条目；COMPATIBILITY / SECURITY / THREAT_MODEL / 本文件版本表述同步。
+- 功能面：R13 活动会话常显侧边栏入口（吸收上游 dsh-web-mobile v1.5.0 MobileNavToggle 设计思想）+ R14 手机端工作区目录选择器（只读 `list`、设备会话鉴权、桌面零改动）。
+- 发布前 Gate 全部 PASS（root/plugin typecheck·test·build、client-boundary、`npm pack --dry-run` 65 文件 / 0.2.1-rc.1）；`npm publish` / push / GitHub Pre-release 待 owner 批准后执行。
+
+## R14.3 — Mobile Workspace Picker UX Correction & Visual Polish
+
+- 产品模型修正：移动/平板 picker 首屏从 Host home 改为虚拟「此电脑」；Windows 通过逻辑盘清单展示全部盘符，进入盘符后仍使用原 fully-qualified `list` 导航与当前目录选择路径。
+- 导航与布局：完整 breadcrumb（此电脑 > 盘符 > 目录）、显式返回、目录/盘符图标、成功换层后 `scrollTop=0`；sheet 固定为 header + 独立滚动 content + footer，平板增加 24px 安全边距居中布局。
+- 真机样式根因修复：breadcrumb `<nav>` 增加显式 `role="navigation"`，避免 phone settings-dialog 通用 CSS 把 picker 错改成 absolute/横向布局并隐藏 header。
+- API 影响：`/dsh-workspace-browse` channel、`list` 方法、鉴权、绝对路径请求不变；仅缺省首屏响应扩展 `kind` 判别，并以 `path:null` 表示不可选择的虚拟计算机根。
+- 最终自动化：root typecheck + **236/236** + build PASS；plugin host/client typecheck + **222/222** + build + client-boundary PASS。
+- Visual Acceptance：真实 DSH Web + 受控浏览器设备仿真，360×800、1024×1366、1366×1024 全部 PASS；首次根页、D:、D:\\dev、选择当前目录、返回上级、取消均完成，证据见外部 `R14_3_visual`。
+- 冻结项：`src/gateway.ts`、device-session、认证、设备授权、DSH 源码、桌面 directory-flow 注册均未修改；未 publish / push / release。
+
+## R17 — v0.2.1 Release Closure
+
+- 版本收口：root / plugin `0.2.1-rc.1` → `0.2.1`；CHANGELOG 新增 `[0.2.1]` 正式稳定版条目（规范五节）；SECURITY / COMPATIBILITY / 本文件版本表述同步；README / README_EN 无版本号表述，本轮未修改。
+- Release Closure Audit 全部检查通过（版本一致性、Git 状态、npm pack 产物审计、文档覆盖、发布安全），详见外部报告 `R15_RELEASE_CLOSURE_AUDIT.md`。
+- `npm publish --tag latest`（`0.2.1` > `0.2.0`，正常升级，不覆盖错误版本）/ push / GitHub Release 待 owner 批准后执行。
 
 ## RC 历史安装记录（维护者 / 历史参考）
 

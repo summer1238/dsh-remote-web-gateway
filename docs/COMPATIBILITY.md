@@ -8,7 +8,7 @@
 ## 固定源码基线
 
 - DSH 固定源码（本机验收基线）：`99f6f02fecdb7dff40c3fbc9470f5907c29f74ca`（tag `dsh-v0.1.0-rc.7`）
-- DSH Remote Web Gateway V2：`0.2.0`（首个正式稳定版，已发布 npm `latest`）
+- DSH Remote Web Gateway V2：`0.2.1`（Mobile Experience Update 正式稳定版）
 - 插件兼容声明（peer）：DSH `0.1.0-rc.5+` 客户端包 / cordis `^4.0.1`
 
 ## Host（运行插件 + 隧道的电脑）
@@ -27,9 +27,9 @@
 
 | 平台 | 实现支持 | 已验证 | 说明 |
 |---|---|---|---|
-| Android（Phone） | ✅ | ✅ | **已真实验证**：V1 时代真实设备完成基础远程能力（认证→DSH UI）；V2 Phone UI 真机视觉验收 PASS（R06C4C/C1）；完整操作矩阵（横屏/键盘/上传下载）仍待补录 |
+| Android（Phone） | ✅ | ✅ | **已真实验证**：V1 时代真实设备完成基础远程能力（认证→DSH UI）；V2 Phone UI 真机视觉验收 PASS（R06C4C/C1）；R14.3 工作区选择器在真实 DSH Web + 受控浏览器 360×800 设备仿真下完成「此电脑」盘符根、D:\\dev 二级目录、选择/返回/取消与固定 footer 视觉验收 PASS；完整横屏/键盘/上传下载矩阵仍待补录 |
 | iPhone | ✅ | ❌ | 检测与 Phone UI 实现存在；**没有真实 iPhone 验收就不能写真实验证**（pending 人工） |
-| iPad / 平板 | ✅ | ❌ | 使用 **DSH 原生界面**（不声称「平板专属适配 UI」）；无物理设备验收（pending） |
+| iPad / 平板 | ✅ | ❌ | DSH 主界面保持原生；仅添加工作区使用触屏 browse picker。R14.3 真实 DSH Web + 受控浏览器 1024×1366 / 1366×1024 设备仿真视觉 PASS（居中 720px、24px 安全边距、footer/列表无裁剪）；物理 iPad/Android tablet 仍 pending，不计入「已验证」 |
 | Desktop（≥1024px） | ✅ | ⏳ | DSH 原生界面；桌面视觉矩阵待人工验收（pending） |
 
 必须区分两类结论：
@@ -51,11 +51,11 @@
 
 ## 自动化验证基线
 
-- Root：typecheck PASS · 测试全绿 · build PASS
-- Plugin：verify（host+client）PASS · 测试全绿 · build + client-boundary PASS
-- 打包：tarball 审计通过（无 maps/绝对路径/敏感信息）
+- Root：typecheck PASS · 236/236 测试 · build PASS
+- Plugin：verify（host+client）PASS · 222/222 测试（15 文件）· build + client-boundary PASS
+- 打包：tarball 审计通过（无 maps/绝对路径/敏感信息）；`npm pack --dry-run` 65 文件 / 146.7 kB（0.2.1）
 
 ## 人工验收状态
 
-- ✅ 已 PASS：配对生命周期真人验收；Android Phone UI 视觉验收；GitHub 真实 Device Flow 实机验证；Windows x64 真实 Quick Tunnel E2E（含 Ready 门禁、无 1033）。
+- ✅ 已 PASS：配对生命周期真人验收；Android Phone UI 视觉验收；GitHub 真实 Device Flow 实机验证；Windows x64 真实 Quick Tunnel E2E（含 Ready 门禁、无 1033）；R13 活动会话常显侧边栏入口；R14 手机工作区目录选择器（模拟器 E2E 9/9，含撤销后 401）。
 - ⏳ Pending：Ready 门禁真人扫码验收（QR 一出现立即扫码、首次打开无 1033）；iPhone / iPad 物理设备；Desktop 视觉矩阵；V2 移动层完整 A–E 逐项矩阵。

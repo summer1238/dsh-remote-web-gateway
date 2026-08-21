@@ -22,10 +22,10 @@ first-class concern.
 
 Stable releases are published to npm (`dsh-remote-web-gateway`). Currently supported:
 
-- the latest stable release — `0.2.0`, listed on the [Releases](https://github.com/summer1238/dsh-remote-web-gateway/releases) page
+- the latest stable release — `0.2.1`, listed on the [Releases](https://github.com/summer1238/dsh-remote-web-gateway/releases) page
 - the latest commit on the `main` branch
 
-Earlier release candidates (`0.2.0-rc.x`) remain on npm for reference but are superseded by the stable release.
+Earlier release candidates (`0.2.0-rc.x`; `0.2.1-rc.1` for the Mobile Experience Update) remain on npm for reference but are superseded by the stable release (`0.2.1`).
 
 ## Reporting a vulnerability
 
