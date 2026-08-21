@@ -216,3 +216,44 @@ export const REMOTE_ERROR_MESSAGES: Readonly<Record<RemoteErrorCode, { zh: strin
   'github-unavailable': { zh: 'GitHub 服务暂时不可用，请稍后再试', en: 'GitHub is temporarily unavailable; try again later' },
   'github-wrong-user': { zh: '该 GitHub 账号未绑定，无法登录', en: 'This GitHub account is not bound; login denied' },
 }
+
+/* ---------- R14: mobile workspace directory browse ---------- */
+
+/**
+ * Logical connection-RPC channel for the mobile workspace directory browse.
+ * Deliberately NOT under the `/dsh-remote` prefix: the gateway denies public
+ * requests by `path.startsWith('/dsh-remote')` (defense in depth for the
+ * management plane), and this channel must stay reachable from paired phones
+ * through the gateway — still behind the device-session / pairing
+ * authentication the gateway applies to every public request.
+ */
+export const WORKSPACE_BROWSE_CHANNEL = '/dsh-workspace-browse'
+
+/** Closed error codes of the workspace browse surface (mirrored as the RpcError message). */
+export type WorkspaceBrowseErrorCode = 'directory-unreadable' | 'internal'
+
+/** One directory row: a listing child or a breadcrumb ancestor. */
+export interface DirectoryEntryView {
+  /** Base name shown in a browser row (a root crumb carries its full path). */
+  readonly name: string
+  /** Absolute host path — clients never join path segments themselves. */
+  readonly path: string
+  /** Hidden by the host platform's convention (dot-prefixed on POSIX); the client owns whether to show it. */
+  readonly hidden: boolean
+}
+
+/** One directory level plus its ancestry, as the browse surface reports it. */
+export interface DirectoryListingView {
+  /** `computer` is the virtual filesystem root; `directory` is one real level. */
+  readonly kind: 'computer' | 'directory'
+  /** Absolute path of a real directory; null at the virtual computer root. */
+  readonly path: string | null
+  /** The host account's home directory (host fact retained for compatibility). */
+  readonly home: string
+  /** Ancestor chain from the drive/filesystem root to a real directory; empty at the virtual computer root. */
+  readonly crumbs: readonly DirectoryEntryView[]
+  /** Computer roots or direct child directories, name-sorted. */
+  readonly entries: readonly DirectoryEntryView[]
+  /** True when the level was cut at the complete-result bound (more children exist). */
+  readonly truncated: boolean
+}

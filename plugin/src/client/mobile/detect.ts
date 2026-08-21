@@ -48,6 +48,10 @@ export interface PhoneDetectionInput {
 export const EXPLICIT_PHONE_SIZE_GATE = 600
 /** Unknown-fallback size gate: screen short side must be BELOW 560 CSS px. */
 export const UNKNOWN_FALLBACK_SIZE_GATE = 560
+/** Unknown-fallback tablet lower size gate: a coarse unknown device at/above this is a tablet picker candidate. */
+export const TABLET_SIZE_GATE_MIN = 600
+/** Unknown-fallback tablet upper size gate: below this is a tablet picker candidate; at/above is desktop (excluded). */
+export const TABLET_SIZE_GATE_MAX = 1024
 
 const RE_IPHONE = /\biPhone\b|\biPod\b/i
 const RE_ANDROID = /\bAndroid\b/i
@@ -103,5 +107,33 @@ export function detectPhone(input: PhoneDetectionInput): boolean {
       return shortSide < EXPLICIT_PHONE_SIZE_GATE
     case 'unknown':
       return shortSide < UNKNOWN_FALLBACK_SIZE_GATE && input.pointerCoarse
+  }
+}
+
+/**
+ * R14.2 — tablet picker eligibility (synchronous, pure, same inputs → same
+ * boolean; never flips within a session).
+ *
+ * `true` → the device should register the mobile workspace picker (browse
+ * rendering) WITHOUT the phone UI layer. Two routes:
+ *   - explicit tablet (iPad / iPadOS Safari) → tablet, regardless of size;
+ *   - unknown + coarse pointer + short side in [600, 1024) → touch tablet
+ *     (Android tablets report an `Android` UA without the `Mobile` token and
+ *     land in `unknown`).
+ *
+ * A desktop (fine pointer) never matches; a touch laptop at short side
+ * >= 1024 is excluded by the upper gate. `phone` devices never match (their
+ * picker eligibility is `detectPhone`).
+ */
+export function detectTablet(input: PhoneDetectionInput): boolean {
+  switch (detectDeviceType(input)) {
+    case 'tablet':
+      return true
+    case 'phone':
+      return false
+    case 'unknown':
+      return input.pointerCoarse
+        && input.screenShortSide >= TABLET_SIZE_GATE_MIN
+        && input.screenShortSide < TABLET_SIZE_GATE_MAX
   }
 }

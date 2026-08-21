@@ -107,6 +107,16 @@ export type RemoteAccessKey =
   | 'githubExpired'
   | 'githubDenied'
   | 'githubFailed'
+  | 'pickerTitle'
+  | 'pickerSelectCurrent'
+  | 'pickerCancel'
+  | 'pickerLoading'
+  | 'pickerRetry'
+  | 'pickerUnreadable'
+  | 'pickerInternal'
+  | 'pickerComputer'
+  | 'pickerBack'
+  | 'pickerTruncated'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
@@ -218,6 +228,16 @@ export const zh: Record<RemoteAccessKey, string> = {
   githubExpired: '授权已过期，请重新开始',
   githubDenied: '授权已被拒绝',
   githubFailed: 'GitHub 操作失败，请重试',
+  pickerTitle: '选择工作区目录',
+  pickerSelectCurrent: '选择当前目录',
+  pickerCancel: '取消',
+  pickerLoading: '加载中…',
+  pickerRetry: '重试',
+  pickerUnreadable: '无法读取该目录，请检查权限后重试。',
+  pickerInternal: '读取目录时发生错误，请重试。',
+  pickerComputer: '此电脑',
+  pickerBack: '返回',
+  pickerTruncated: '文件夹过多，仅显示开头部分。',
 }
 
 export const en: Record<RemoteAccessKey, string> = {
@@ -323,4 +343,14 @@ export const en: Record<RemoteAccessKey, string> = {
   githubExpired: 'Authorization expired — start again',
   githubDenied: 'Authorization denied',
   githubFailed: 'GitHub operation failed; try again',
+  pickerTitle: 'Select Workspace Directory',
+  pickerSelectCurrent: 'Select this directory',
+  pickerCancel: 'Cancel',
+  pickerLoading: 'Loading…',
+  pickerRetry: 'Retry',
+  pickerUnreadable: 'Cannot read this directory; check permissions and try again.',
+  pickerInternal: 'An error occurred while reading the directory; try again.',
+  pickerComputer: 'This computer',
+  pickerBack: 'Back',
+  pickerTruncated: 'Too many folders to list; only the beginning is shown.',
 }

@@ -23,8 +23,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   detectDeviceType,
   detectPhone,
+  detectTablet,
   EXPLICIT_PHONE_SIZE_GATE,
   UNKNOWN_FALLBACK_SIZE_GATE,
+  TABLET_SIZE_GATE_MIN,
+  TABLET_SIZE_GATE_MAX,
   type PhoneDetectionInput,
   type DeviceType,
 } from '../src/client/mobile/detect.js'
@@ -232,5 +235,64 @@ describe('R06C4C1: browser adapter with stubbed browser globals', () => {
   it('600×960 tablet-like screen → native immediately', () => {
     stubBrowser({ ua: ANDROID_TABLET_UA, screenShort: 600, coarse: true })
     expect(createPhoneDetection().isPhone).toBe(false)
+  })
+
+  it('returns isTablet alongside isPhone (synchronous, first call)', () => {
+    stubBrowser({ ua: ANDROID_TABLET_UA, screenShort: 600, coarse: true })
+    const detection = createPhoneDetection()
+    expect(detection.isPhone).toBe(false)
+    expect(detection.isTablet).toBe(true)
+  })
+
+  it('desktop (fine pointer) → neither phone nor tablet', () => {
+    stubBrowser({ ua: WINDOWS_UA, mobile: false, screenShort: 1080, coarse: false })
+    const detection = createPhoneDetection()
+    expect(detection.isPhone).toBe(false)
+    expect(detection.isTablet).toBe(false)
+  })
+})
+
+describe('R14.2: tablet picker eligibility (detectTablet)', () => {
+  it('explicit tablet (iPad UA) → tablet regardless of size', () => {
+    expect(detectTablet(input({ ua: IPAD_UA, screenShortSide: 744 }))).toBe(true)
+    // iPad Pro 12.9" landscape has short side 1024 — still tablet (explicit).
+    expect(detectTablet(input({ ua: IPAD_UA, screenShortSide: 1024 }))).toBe(true)
+  })
+
+  it('iPadOS 13+ Safari (Macintosh UA + multi-touch) → tablet', () => {
+    expect(detectTablet(input({ ua: IPADOS_SAFARI_UA, platform: 'MacIntel', maxTouchPoints: 5, screenShortSide: 744 }))).toBe(true)
+  })
+
+  it('Android touch tablet (unknown + coarse + 600) → tablet', () => {
+    expect(detectTablet(input({ ua: ANDROID_TABLET_UA, screenShortSide: 600, pointerCoarse: true }))).toBe(true)
+  })
+
+  it('unknown + coarse + 800 → tablet', () => {
+    expect(detectTablet(input({ ua: ANDROID_TABLET_UA, screenShortSide: 800, pointerCoarse: true }))).toBe(true)
+  })
+
+  it('phone never matches tablet', () => {
+    expect(detectTablet(input({ ua: IPHONE_UA, screenShortSide: 390 }))).toBe(false)
+    expect(detectTablet(input({ ua: ANDROID_PHONE_UA, screenShortSide: 390 }))).toBe(false)
+    // Fold unfolded: phone type, short side 673 → still not a tablet.
+    expect(detectTablet(input({ ua: FOLD_UA, screenShortSide: 673 }))).toBe(false)
+  })
+
+  it('desktop (fine pointer) never matches tablet', () => {
+    expect(detectTablet(input({ ua: WINDOWS_UA, screenShortSide: 1080, pointerCoarse: false }))).toBe(false)
+  })
+
+  it('touch laptop at short side >= 1024 is excluded (upper gate)', () => {
+    expect(detectTablet(input({ ua: WINDOWS_UA, screenShortSide: 1080, pointerCoarse: true, maxTouchPoints: 10 }))).toBe(false)
+    expect(detectTablet(input({ ua: WINDOWS_UA, screenShortSide: 1024, pointerCoarse: true }))).toBe(false)
+  })
+
+  it('unknown + coarse below the lower gate (559) is not tablet (phone fallback territory)', () => {
+    expect(detectTablet(input({ ua: WINDOWS_UA, screenShortSide: 559, pointerCoarse: true }))).toBe(false)
+  })
+
+  it('size gates are the documented constants', () => {
+    expect(TABLET_SIZE_GATE_MIN).toBe(600)
+    expect(TABLET_SIZE_GATE_MAX).toBe(1024)
   })
 })

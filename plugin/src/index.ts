@@ -27,6 +27,8 @@ import { resolvePluginConfig } from './config.js'
 import { resolveDshHome } from './home.js'
 import { createRpcHandler, REMOTE_RPC_CHANNEL } from './rpc.js'
 import { createRemoteRuntime, type RemoteRuntime } from './runtime.js'
+import { createWorkspaceBrowseHandler } from './workspace-browse.js'
+import { WORKSPACE_BROWSE_CHANNEL } from './wire.js'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -108,4 +110,21 @@ export function apply(ctx: Context, config?: unknown): void {
     ctx.logger.info('[dsh-remote-web-gateway] management RPC registered on %s (loopback-only)', REMOTE_RPC_CHANNEL)
     return dispose
   }, 'dsh-remote-web-gateway: loopback management rpc')
+
+  // R14: mobile workspace directory browse — READ-ONLY listing for the
+  // mobile workspace picker. Same loopback-authority mechanism, but on a
+  // channel NOT in the gateway's deniedPublicPaths: paired phones reach it
+  // through the gateway, which authenticates every public request with the
+  // device session / pairing flow. The gateway rewrites Host/Origin to
+  // loopback, so the loopback trust fence passes here. Only `list` exists —
+  // no create/delete/modify (see workspace-browse.ts).
+  ctx.effect(() => {
+    const dispose = ctx.connection.rpc.handle(
+      WORKSPACE_BROWSE_CHANNEL,
+      createWorkspaceBrowseHandler(),
+      { authority: 'loopback' },
+    )
+    ctx.logger.info('[dsh-remote-web-gateway] workspace browse RPC registered on %s (device-session authenticated via the gateway)', WORKSPACE_BROWSE_CHANNEL)
+    return dispose
+  }, 'dsh-remote-web-gateway: workspace browse rpc')
 }

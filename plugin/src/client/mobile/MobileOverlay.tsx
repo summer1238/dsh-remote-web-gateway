@@ -1,11 +1,23 @@
 /**
  * Mobile shell overlay: owns the `data-dsh-remote-mobile` marker on the
  * AppFrame element (the CSS restructure keys off it), mirrors the frame's
- * collapsed state, and renders the dimmed backdrop plus a floating open
- * button for the hero/blank phases that have no session header.
+ * collapsed state, and renders the dimmed backdrop plus a single sidebar
+ * opener.
+ *
+ * R13 (v0.2.1): the opener is the ALWAYS-VISIBLE sidebar entry — it renders
+ * whenever the drawer is closed, in EVERY phase (hero/blank AND active
+ * conversations), so an active conversation always has a Workspace/Session
+ * entry point. Placement is pure CSS in mobile.css.ts (`:has([data-phase=
+ * "active"])` moves it to the top-left over the session header; hero keeps
+ * the floating bottom-right position). This absorbs the upstream
+ * dsh-web-mobile v1.5.0 MobileNavToggle design idea (always-available
+ * entry + `ctx.layout.toggleSidebar()`) while keeping this plugin's own
+ * device-classifier gating.
  *
  * Adapted from the MIT-licensed dsh-web-mobile project
- * (`src/client/MobileNavOverlay.tsx`); see the R04 report for attribution.
+ * (`src/client/MobileNavOverlay.tsx`; upstream v1.5.0 moved the overlay
+ * interactions into `effects/phone-chrome.ts`); see the R04 report and
+ * NOTICE for attribution.
  */
 
 import { useEffect, useLayoutEffect, useState } from 'react'
@@ -30,7 +42,6 @@ export function MobileOverlay({ toggleSidebar, t }: MobileOverlayProps) {
   // keyboard can never flip it), so this is a plain read, not state.
   const mobile = getPhoneDetection().isPhone
   const [open, setOpen] = useState(false)
-  const [fabVisible, setFabVisible] = useState(false)
 
   // Frame ownership + open-state mirror. On wide screens this effect is
   // inert: the marker is never set, so the layout is untouched.
@@ -52,24 +63,10 @@ export function MobileOverlay({ toggleSidebar, t }: MobileOverlayProps) {
     }
   }, [mobile])
 
-  // The floating button is a fallback for surfaces without a session header.
-  useEffect(() => {
-    if (!mobile) {
-      setFabVisible(false)
-      return
-    }
-    const sync = () => setFabVisible(document.querySelector('[data-phase="active"]') === null)
-    sync()
-    const observer = new MutationObserver(sync)
-    observer.observe(document.documentElement, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['data-phase'],
-    })
-    return () => observer.disconnect()
-  }, [mobile])
-
+  // R13: no phase gating on the opener — it renders whenever the drawer is
+  // closed, in every phase. (v0.2.0 gated it on `[data-phase="active"]` being
+  // absent, which left active conversations with NO sidebar entry point;
+  // placement/visibility nuances are handled by mobile.css.ts `:has()` rules.)
   // Escape closes the drawer but yields to an open modal dialog.
   useEffect(() => {
     if (!mobile || !open) return
@@ -112,7 +109,7 @@ export function MobileOverlay({ toggleSidebar, t }: MobileOverlayProps) {
           onClick={() => toggleSidebar()}
         />
       )}
-      {fabVisible && !open && (
+      {!open && (
         <button
           type="button"
           data-dsh-remote-mobile="fab"

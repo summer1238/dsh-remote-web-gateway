@@ -12,7 +12,7 @@
  * and the phone chrome (viewport-fit) only applies while narrow.
  */
 
-import { MOBILE_CSS } from './mobile.css.js'
+import { MOBILE_CSS, PICKER_CSS } from './mobile.css.js'
 
 /** Inject the mobile stylesheet; returns the cleanup. */
 export function installMobileCss(pluginId: string): () => void {
@@ -20,6 +20,20 @@ export function installMobileCss(pluginId: string): () => void {
   tag.dataset.plugin = pluginId
   tag.dataset.pluginCss = `${pluginId}/mobile.css`
   tag.textContent = MOBILE_CSS
+  document.head.appendChild(tag)
+  return () => { tag.remove() }
+}
+
+/**
+ * R14.2 — inject the workspace-picker bottom-sheet stylesheet for
+ * `isPhone || isTablet` (a tablet gets the browse picker WITHOUT the phone UI
+ * layer). Returns the cleanup.
+ */
+export function installPickerCss(pluginId: string): () => void {
+  const tag = document.createElement('style')
+  tag.dataset.plugin = pluginId
+  tag.dataset.pluginCss = `${pluginId}/picker.css`
+  tag.textContent = PICKER_CSS
   document.head.appendChild(tag)
   return () => { tag.remove() }
 }

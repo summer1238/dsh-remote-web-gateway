@@ -16,15 +16,18 @@
  * overlay always use the SAME decision.
  */
 
-import { detectPhone, type PhoneDetectionInput } from './detect.js'
+import { detectPhone, detectTablet, type PhoneDetectionInput } from './detect.js'
 
 export interface PhoneDetection {
   /** Final, synchronous, immutable decision for this page session. */
   readonly isPhone: boolean
+  /** R14.2: tablet picker eligibility (browse picker without the phone UI layer). */
+  readonly isTablet: boolean
 }
 
 export function createPhoneDetection(): PhoneDetection {
-  return { isPhone: detectPhone(readBrowserInput()) }
+  const input = readBrowserInput()
+  return { isPhone: detectPhone(input), isTablet: detectTablet(input) }
 }
 
 function readBrowserInput(): PhoneDetectionInput {
