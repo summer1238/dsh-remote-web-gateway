@@ -38,6 +38,7 @@ const s = {
     gap: 10,
   },
   row: { display: 'flex', alignItems: 'center' as const, gap: 10, flexWrap: 'wrap' as const },
+  actionsRight: { display: 'flex', alignItems: 'center' as const, justifyContent: 'flex-end' as const, gap: 10 },
   title: { fontSize: 13, fontWeight: 600, margin: 0, color: 'var(--dsw-alias-label-primary, inherit)' },
   hint: { fontSize: 12, lineHeight: 1.5, margin: 0, color: 'var(--dsw-alias-label-secondary, #6b7280)' },
   notes: {
@@ -67,16 +68,6 @@ const s = {
     borderRadius: 8,
     padding: '8px 12px',
   },
-  warn: {
-    fontSize: 12,
-    lineHeight: 1.5,
-    margin: 0,
-    color: 'var(--dsw-alias-state-warn-primary, #b45309)',
-    background: 'var(--dsw-alias-bg-layer-2, rgba(0,0,0,.04))',
-    borderLeft: '3px solid var(--dsw-alias-state-warn-primary, #b45309)',
-    borderRadius: 8,
-    padding: '8px 12px',
-  },
   success: {
     fontSize: 12,
     lineHeight: 1.5,
@@ -89,12 +80,20 @@ const s = {
   },
 }
 
+function formatTime(timestamp: number): string {
+  const date = new Date(timestamp)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 export function UpdateCard({ api, t, status }: UpdateCardProps) {
   const [update, setUpdate] = useState<UpdateStatusView | null>(null)
   const [busy, setBusy] = useState(false)
+  const [postponed, setPostponed] = useState(false)
 
   const check = useCallback(async (force: boolean): Promise<void> => {
     setBusy(true)
+    setPostponed(false)
     try {
       setUpdate(await api.updateCheck(force))
     } catch {
@@ -127,31 +126,55 @@ export function UpdateCard({ api, t, status }: UpdateCardProps) {
   if (phase === 'checking' || phase === 'idle') {
     body = <p style={s.hint}>{t('checkingUpdate')}</p>
   } else if (phase === 'unavailable') {
-    // Registry unavailable (e.g. the RC is not published to npm yet): an
-    // informational, non-empty message — never a bare error or an empty alert.
+    // Both npm and GitHub are unreachable (or npm returned nothing useful and
+    // GitHub has no stable v<semver> release): a neutral, non-alarming hint —
+    // never a bare error or an empty alert. The message is actionable: try
+    // again later.
     body = (
       <>
-        <p style={s.warn}>{t('updateUnavailable')}</p>
-        <div>
-          <Button variant="ghost" size="md" onClick={() => { void check(true) }} disabled={busy}>
+        <p style={s.hint}>{busy ? t('checkingUpdate') : t('updateUnavailable')}</p>
+        <div style={s.actionsRight}>
+          <Button variant="primary" size="md" onClick={() => { void check(true) }} disabled={busy}>
             {t('checkUpdate')}
           </Button>
         </div>
       </>
     )
   } else if (phase === 'up-to-date') {
+    // R07: in-flight manual check replaces the status line with "正在检查更新…"
+    // (the button grays alone is not enough feedback); the row is split — version
+    // status on the left, last-checked timestamp pushed to the far right.
     body = (
       <>
-        <p style={s.hint}>{t('upToDate')} · v{currentVersion}</p>
-        <div>
-          <Button variant="ghost" size="md" onClick={() => { void check(true) }} disabled={busy}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <p style={s.hint}>{busy ? t('checkingUpdate') : `${t('upToDate')} · v${currentVersion}`}</p>
+          {!busy && update?.lastCheckedAt !== undefined && (
+            <p style={s.hint}>{t('lastCheckAt')} {formatTime(update.lastCheckedAt)}</p>
+          )}
+        </div>
+        <div style={s.actionsRight}>
+          <Button variant="primary" size="md" onClick={() => { void check(true) }} disabled={busy}>
             {t('checkUpdate')}
           </Button>
         </div>
       </>
     )
   } else if (phase === 'available') {
-    body = (
+    body = postponed ? (
+      <>
+        <p style={s.hint}>{t('updatePostponed')} v{latest}</p>
+        {update?.notes !== undefined && update.notes !== '' ? (
+          <div style={s.notes}>{update.notes}</div>
+        ) : (
+          update?.notesUnavailable === true && <p style={s.hint}>{t('updateNotesUnavailable')}</p>
+        )}
+        <div style={s.actionsRight}>
+          <Button variant="primary" size="md" onClick={() => { void check(true) }} disabled={busy}>
+            {t('checkUpdate')}
+          </Button>
+        </div>
+      </>
+    ) : (
       <>
         <p style={s.hint}>{t('updateAvailable')} v{latest}</p>
         {update?.notes !== undefined && update.notes !== '' ? (
@@ -159,12 +182,12 @@ export function UpdateCard({ api, t, status }: UpdateCardProps) {
         ) : (
           update?.notesUnavailable === true && <p style={s.hint}>{t('updateNotesUnavailable')}</p>
         )}
-        <div style={s.row}>
+        <div style={s.actionsRight}>
+          <Button variant="outline" size="md" onClick={() => { setPostponed(true) }} disabled={busy}>
+            {t('later')}
+          </Button>
           <Button variant="primary" size="md" onClick={() => { void apply() }} disabled={busy}>
             {t('updateNow')}
-          </Button>
-          <Button variant="ghost" size="md" onClick={() => { setUpdate(null) }} disabled={busy}>
-            {t('later')}
           </Button>
         </div>
       </>
@@ -177,9 +200,9 @@ export function UpdateCard({ api, t, status }: UpdateCardProps) {
     // failed
     body = (
       <>
-        <p style={s.error}>{t('updateFailed')}</p>
-        <div>
-          <Button variant="ghost" size="md" onClick={() => { void check(true) }} disabled={busy}>
+        {busy ? <p style={s.hint}>{t('checkingUpdate')}</p> : <p style={s.error}>{t('updateFailed')}</p>}
+        <div style={s.actionsRight}>
+          <Button variant="primary" size="md" onClick={() => { void check(true) }} disabled={busy}>
             {t('checkUpdate')}
           </Button>
         </div>

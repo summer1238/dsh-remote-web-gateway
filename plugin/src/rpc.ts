@@ -19,7 +19,7 @@
  * surface uses.
  */
 
-import type { RpcResult } from '@deepseek-ai/dsh-host-apiproxy/api'
+import type { RpcResult } from '@deepseek-ai/dsh-client-connection/client'
 
 import type { RemoteRuntime } from './runtime.js'
 import type { DownloadSettingsView, RemoteErrorCode } from './wire.js'

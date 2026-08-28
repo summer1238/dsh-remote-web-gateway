@@ -17,28 +17,29 @@
  *     management happens on the computer — it never renders the QR flow.
  */
 
-import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
+import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client'
-// Type-only merges: settings.section SlotMap, ctx.locale, ctx.layout.
+// Type-only merges: settings.section SlotMap, ctx.locale, ctx.layout, ctx.slots.
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
-import type {} from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 
 import { createRemoteClient } from './rpc-client.ts'
 import { NS, zh, en } from './locales.ts'
 import { RemoteAccessSection } from './RemoteAccessSection.tsx'
 import { getPhoneDetection } from './mobile/detect-browser.ts'
+import { installSettingsNavIcon } from './settings-nav-icon.ts'
 import { installMobileCss, installPhoneChrome, installPickerCss } from './mobile/index.ts'
 import { MobileOverlay } from './mobile/MobileOverlay.tsx'
 import { MobileDirectoryFlow } from './workspace-browse/MobileDirectoryFlow.tsx'
 import { createWorkspaceBrowseClient } from './workspace-browse/browse-client.ts'
-// Type-only merges: settings.section SlotMap, ctx.locale, ctx.layout, and
-// the ui-workspace directory-flow holes (all erased at runtime).
+// Type-only merges: settings.section SlotMap, ctx.locale, ctx.layout, ctx.slots,
+// and the ui-workspace directory-flow holes (all erased at runtime).
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
-import type {} from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 
 /** Stable plugin id (package name) — used for the style-tag ownership mark. */
@@ -67,6 +68,10 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => (detection.isPhone ? installMobileCss(PLUGIN_ID) : () => {}), 'dsh-remote-web-gateway: mobile styles')
   ctx.effect(() => (detection.isPhone ? installPhoneChrome() : () => {}), 'dsh-remote-web-gateway: phone chrome')
   ctx.effect(() => (pickerDevice ? installPickerCss(PLUGIN_ID) : () => {}), 'dsh-remote-web-gateway: picker styles')
+
+  // R07: the settings nav glyph for our section is shell-hardcoded (unknown id →
+  // the gear, same as General); swap it for a phone+monitor icon. Purely presentational.
+  ctx.effect(() => installSettingsNavIcon(), 'dsh-remote-web-gateway: settings-nav icon')
 
   const remote = createRemoteClient(ctx.get('connection') as ConnectionHandle)
 

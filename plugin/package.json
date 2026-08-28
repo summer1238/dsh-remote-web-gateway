@@ -1,6 +1,6 @@
 {
   "name": "dsh-remote-web-gateway",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "DSH Remote Web Gateway — DSH native plugin: one-click phone/tablet remote access to the DeepSeek Harness Web GUI via Cloudflare Quick Tunnel + QR pairing + device management + optional GitHub login",
   "type": "module",
   "license": "MIT",

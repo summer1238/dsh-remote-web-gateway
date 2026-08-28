@@ -14,7 +14,11 @@
  *   - version source of truth: the npm registry `latest` (the only thing
  *     actually installable via DSH). GitHub Releases provide the human-
  *     readable notes for the matching `v<version>` tag; notes being
- *     unavailable never blocks a security fix from being offered;
+ *     unavailable never blocks a security fix from being offered. When npm is
+ *     REACHABLE it always wins; when npm is unreachable (e.g. the China-region
+ *     npm block) GitHub Releases act as a read-only fallback so the user is at
+ *     least TOLD a new stable release exists, even though applying is still
+ *     npm-backed;
  *   - restart: NOT auto-performed (see {@link restartBehaviorNote}) — the UI
  *     reports 更新已安装，需要重启 DSH 后生效.
  *
@@ -96,6 +100,9 @@ export interface UpdateService {
 export const NPM_LATEST_URL = (pkg: string): string => `https://registry.npmjs.org/${pkg}/latest`
 export const GITHUB_RELEASE_URL = (repo: string, version: string): string =>
   `https://api.github.com/repos/${repo}/releases/tags/v${version}`
+/** GitHub Releases list URL (up to 30 releases) — the read-only fallback source. */
+export const GITHUB_RELEASES_URL = (repo: string): string =>
+  `https://api.github.com/repos/${repo}/releases?per_page=30`
 
 const APPLY_TIMEOUT_MS = 5 * 60_000
 const MAX_NOTES_LENGTH = 4_000
@@ -117,6 +124,51 @@ export function sanitizeReleaseNotes(raw: string): string {
     .trim()
   if (text.length > MAX_NOTES_LENGTH) text = `${text.slice(0, MAX_NOTES_LENGTH)}…`
   return text
+}
+
+/** A read-only update signal derived from a GitHub release (not installable). */
+export interface GithubReleaseView {
+  readonly version: string
+  /** Sanitized plain-text release notes (absent when the release has no body). */
+  readonly notes?: string
+  /** True when the release has no usable notes body. */
+  readonly notesUnavailable: boolean
+}
+
+/**
+ * Extract a strict semver from a GitHub release tag. Only `v<version>` tags are
+ * accepted (the author's convention); anything else — a tag without the `v`
+ * prefix, a non-semver tag, or a non-string — yields `undefined`.
+ */
+export function githubTagVersion(tag: unknown): string | undefined {
+  if (typeof tag !== 'string') return undefined
+  if (!tag.startsWith('v')) return undefined
+  const version = tag.slice(1)
+  if (parseStrictSemver(version) === undefined) return undefined
+  return version
+}
+
+/**
+ * Pick the highest stable release from a GitHub Releases API array. Drafts,
+ * prereleases, and non-`v<semver>` tags are skipped; among the rest the maximum
+ * version wins (via {@link compareVersions}). Notes are sanitized to plain
+ * text; a release with no body sets `notesUnavailable`.
+ */
+export function pickLatestStableRelease(items: unknown): GithubReleaseView | undefined {
+  if (!Array.isArray(items)) return undefined
+  let best: GithubReleaseView | undefined
+  for (const item of items) {
+    if (typeof item !== 'object' || item === null) continue
+    const release = item as Record<string, unknown>
+    if (release.draft === true || release.prerelease === true) continue
+    const version = githubTagVersion(release.tag_name)
+    if (version === undefined) continue
+    if (best !== undefined && compareVersions(version, best.version) <= 0) continue
+    const raw = typeof release.body === 'string' ? release.body : ''
+    const notes = sanitizeReleaseNotes(raw)
+    best = { version, notesUnavailable: notes === '', ...(notes === '' ? {} : { notes }) }
+  }
+  return best
 }
 
 /**
@@ -198,6 +250,20 @@ export function createUpdateService(options: UpdateServiceOptions): UpdateServic
     }
   })
 
+  /** Read-only GitHub Releases fallback; `undefined` when unavailable. */
+  async function githubLatest(repo: string): Promise<GithubReleaseView | undefined> {
+    try {
+      const response = await fetchFn(GITHUB_RELEASES_URL(repo), {
+        headers: { accept: 'application/vnd.github+json' },
+        signal: AbortSignal.timeout(30_000),
+      })
+      if (!response.ok) return undefined
+      return pickLatestStableRelease(await response.json())
+    } catch {
+      return undefined
+    }
+  }
+
   let cached: UpdateStatusView | undefined
 
   async function readState(): Promise<UpdateStateFile> {
@@ -259,7 +325,12 @@ export function createUpdateService(options: UpdateServiceOptions): UpdateServic
         })
       }
 
-      let registryVersion: string
+      // npm registry `latest` is the source of truth — it is what DSH can
+      // actually install and apply. Determine it first; ONLY when npm is
+      // unreachable do we fall back to GitHub Releases as a read-only signal
+      // (the China-region case where npm is blocked but GitHub still resolves).
+      let registryVersion: string | undefined
+      let npmFailure: 'network' | 'registry' | undefined
       try {
         const response = await fetchFn(NPM_LATEST_URL(options.registryPackage), {
           headers: { accept: 'application/vnd.npm.install-v1+json' },
@@ -267,55 +338,83 @@ export function createUpdateService(options: UpdateServiceOptions): UpdateServic
         })
         if (!response.ok) {
           options.logger.warn({ event: 'update_check_registry_http', status: response.status })
-          return view('unavailable', { error: 'registry' })
+          npmFailure = 'registry'
+        } else {
+          const body = (await response.json()) as { version?: unknown }
+          if (typeof body.version !== 'string' || parseStrictSemver(body.version) === undefined) {
+            options.logger.warn({ event: 'update_check_registry_invalid' })
+            npmFailure = 'registry'
+          } else {
+            registryVersion = body.version
+          }
         }
-        const body = (await response.json()) as { version?: unknown }
-        if (typeof body.version !== 'string' || parseStrictSemver(body.version) === undefined) {
-          options.logger.warn({ event: 'update_check_registry_invalid' })
-          return view('unavailable', { error: 'registry' })
-        }
-        registryVersion = body.version
       } catch {
         options.logger.warn({ event: 'update_check_network' })
-        return view('unavailable', { error: 'network' })
+        npmFailure = 'network'
       }
 
-      await writeState({ lastCheckedAt: now(), lastSeenVersion: registryVersion })
-      const base = {
-        latestVersion: registryVersion,
-        lastSeenVersion: registryVersion,
-        lastCheckedAt: now(),
-      }
-      if (!isStableNewer(current, registryVersion)) {
-        return view('up-to-date', base)
-      }
+      if (registryVersion !== undefined) {
+        await writeState({ lastCheckedAt: now(), lastSeenVersion: registryVersion })
+        const base = {
+          latestVersion: registryVersion,
+          lastSeenVersion: registryVersion,
+          lastCheckedAt: now(),
+        }
+        if (!isStableNewer(current, registryVersion)) {
+          return view('up-to-date', base)
+        }
 
-      // Update available. Notes are best-effort: a missing/failed notes fetch
-      // never blocks the update from being offered.
-      let notes: string | undefined
-      let notesUnavailable = false
-      try {
-        const notesResponse = await fetchFn(GITHUB_RELEASE_URL(options.githubRepo, registryVersion), {
-          headers: { accept: 'application/vnd.github+json' },
-          signal: AbortSignal.timeout(30_000),
-        })
-        if (notesResponse.ok) {
-          const release = (await notesResponse.json()) as { body?: unknown }
-          if (typeof release.body === 'string' && release.body.trim() !== '') {
-            notes = sanitizeReleaseNotes(release.body)
+        // Update available. Notes are best-effort: a missing/failed notes fetch
+        // never blocks the update from being offered.
+        let notes: string | undefined
+        let notesUnavailable = false
+        try {
+          const notesResponse = await fetchFn(GITHUB_RELEASE_URL(options.githubRepo, registryVersion), {
+            headers: { accept: 'application/vnd.github+json' },
+            signal: AbortSignal.timeout(30_000),
+          })
+          if (notesResponse.ok) {
+            const release = (await notesResponse.json()) as { body?: unknown }
+            if (typeof release.body === 'string' && release.body.trim() !== '') {
+              notes = sanitizeReleaseNotes(release.body)
+            } else {
+              notesUnavailable = true
+            }
           } else {
             notesUnavailable = true
           }
-        } else {
+        } catch {
           notesUnavailable = true
         }
-      } catch {
-        notesUnavailable = true
+        return view('available', {
+          ...base,
+          ...(notes === undefined ? {} : { notes }),
+          ...(notesUnavailable ? { notesUnavailable: true } : {}),
+        })
+      }
+
+      // npm unreachable → GitHub Releases read-only fallback. The author keeps
+      // npm and GitHub releases in sync, so a GitHub-detected version that is
+      // not yet on npm merely makes a later apply() fail with apply-failed (the
+      // CLI install is npm-backed) — the user is only TOLD here, which is fine.
+      const github = await githubLatest(options.githubRepo)
+      if (github === undefined) {
+        options.logger.warn({ event: 'update_check_both_sources_unavailable' })
+        return view('unavailable', { error: npmFailure ?? 'network' })
+      }
+      await writeState({ lastCheckedAt: now(), lastSeenVersion: github.version })
+      const ghBase = {
+        latestVersion: github.version,
+        lastSeenVersion: github.version,
+        lastCheckedAt: now(),
+      }
+      if (!isStableNewer(current, github.version)) {
+        return view('up-to-date', ghBase)
       }
       return view('available', {
-        ...base,
-        ...(notes === undefined ? {} : { notes }),
-        ...(notesUnavailable ? { notesUnavailable: true } : {}),
+        ...ghBase,
+        ...(github.notes === undefined ? {} : { notes: github.notes }),
+        ...(github.notesUnavailable ? { notesUnavailable: true } : {}),
       })
     },
 

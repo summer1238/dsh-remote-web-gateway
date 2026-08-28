@@ -11,6 +11,7 @@ coverage/
 .tmp/
 .private/
 .tools/
+.claude/
 .rehearsal-backup/
 test-results/
 playwright-report/

@@ -27,7 +27,7 @@ import { execFile } from 'node:child_process'
 import { basename, dirname, join, posix, resolve, win32 } from 'node:path'
 import { opendir, stat } from 'node:fs/promises'
 import { promisify } from 'node:util'
-import type { RpcResult } from '@deepseek-ai/dsh-host-apiproxy/api'
+import type { RpcResult } from '@deepseek-ai/dsh-client-connection/client'
 
 import type { DirectoryEntryView, DirectoryListingView, WorkspaceBrowseErrorCode } from './wire.js'
 

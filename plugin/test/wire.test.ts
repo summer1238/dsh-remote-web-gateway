@@ -123,11 +123,11 @@ describe('locales', () => {
     expect(en.nav).not.toContain('Phone remote access')
   })
 
-  it('R06C: update registry-unavailable copy is non-empty and informational', () => {
+  it('F02: update-unavailable copy is non-empty and informational', () => {
     expect(zh.updateUnavailable.trim()).not.toBe('')
     expect(en.updateUnavailable.trim()).not.toBe('')
-    expect(zh.updateUnavailable).toContain('暂时无法检查更新')
-    expect(en.updateUnavailable).toContain('npm')
+    expect(zh.updateUnavailable).toContain('检查更新失败')
+    expect(en.updateUnavailable).toContain('Update check failed')
   })
 
   it('R06C2: download-progress and phase copy is non-empty in zh + en', () => {

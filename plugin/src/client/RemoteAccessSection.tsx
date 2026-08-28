@@ -153,6 +153,7 @@ const s = {
     gap: 10,
   },
   row: { display: 'flex', alignItems: 'center' as const, gap: 10 },
+  actionsRight: { display: 'flex', alignItems: 'center' as const, justifyContent: 'flex-end' as const, gap: 10 },
   title: { fontSize: 13, fontWeight: 600, margin: 0, color: 'var(--dsw-alias-label-primary, inherit)' },
   hint: { fontSize: 12, lineHeight: 1.5, margin: 0, color: 'var(--dsw-alias-label-secondary, #6b7280)' },
   muted: { fontSize: 12, lineHeight: 1.5, color: 'var(--dsw-alias-label-tertiary, #8b93a1)' },
@@ -342,11 +343,12 @@ function DownloadSettingsCard({ api, t }: { api: RemoteClient; t: (key: RemoteAc
         {sourceOption('mirror', t('sourceMirror'))}
       </div>
       <p style={s.hint}>{t('sourceNote')}</p>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <Button variant="ghost" size="md" onClick={() => { void save() }} disabled={saving}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10 }}>
+        {saving && <span style={s.hint}>{t('settingsSaving')}</span>}
+        {saved && <span style={{ ...s.hint, color: 'var(--dsw-alias-state-success-primary, #16a34a)' }}>{t('settingsSaved')}</span>}
+        <Button variant="primary" size="md" onClick={() => { void save() }} disabled={saving}>
           {t('saveSettings')}
         </Button>
-        {saved && <span style={s.hint}>{t('settingsSaved')}</span>}
       </div>
       {message !== null && message !== '' && <p style={s.error}>{message}</p>}
     </div>
@@ -520,7 +522,7 @@ export function RemoteAccessSection({ api, t }: RemoteAccessSectionProps) {
   // countdown is computed from the host's expiresAt (never a client-reset
   // TTL); consumed/expired/none never render a QR, a code or a countdown.
   const generateButton = (
-    <div>
+    <div style={s.actionsRight}>
       <Button variant="primary" size="md" onClick={() => { void regenerate() }} disabled={busy} data-generate-new>
         {t('generateNew')}
       </Button>
@@ -610,15 +612,15 @@ export function RemoteAccessSection({ api, t }: RemoteAccessSectionProps) {
 
           <div style={s.row}>
             <p style={{ ...s.url, flex: 1 }}>{t('publicUrl')}: {status.publicUrl}</p>
-            <Button variant="ghost" size="md" onClick={() => { void copyUrl(status.publicUrl!) }}>
+            <Button variant="outline" size="md" onClick={() => { void copyUrl(status.publicUrl!) }}>
               {copied ? t('copied') : t('copyUrl')}
             </Button>
           </div>
 
           <p style={s.warn}>{t('credentialWarning')}</p>
 
-          <div>
-            <Button variant="ghost" size="md" onClick={() => { void disable() }} disabled={busy}>
+          <div style={s.actionsRight}>
+            <Button variant="outline" size="md" onClick={() => { void disable() }} disabled={busy}>
               {t('disable')}
             </Button>
           </div>
@@ -638,14 +640,14 @@ export function RemoteAccessSection({ api, t }: RemoteAccessSectionProps) {
                       {device.lastSeen !== undefined ? ` · ${formatLastSeen(device.lastSeen)}` : ''}
                     </div>
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => { void revoke(device.id) }} disabled={busy}>
+                  <Button variant="outline" size="sm" onClick={() => { void revoke(device.id) }} disabled={busy}>
                     {t('revoke')}
                   </Button>
                 </div>
               )
             })}
             <div>
-              <Button variant="ghost" size="md" onClick={() => { void revokeAll() }} disabled={busy}>
+              <Button variant="outline" size="md" onClick={() => { void revokeAll() }} disabled={busy}>
                 {t('revokeAll')}
               </Button>
             </div>
@@ -668,7 +670,7 @@ export function RemoteAccessSection({ api, t }: RemoteAccessSectionProps) {
             {status.binarySource !== undefined ? ` · binary: ${status.binarySource}` : ''}
           </p>
         </details>
-        <div>
+        <div style={s.actionsRight}>
           <Button variant="primary" size="md" onClick={() => { void enable() }} disabled={busy}>
             {t('enable')}
           </Button>
@@ -690,15 +692,15 @@ export function RemoteAccessSection({ api, t }: RemoteAccessSectionProps) {
                 user may cancel; the abort must leave no late-ready, no
                 ticket, no orphan (see quick-tunnel stop-during-connecting). */}
             {status.phase === 'connecting' && (
-              <div>
-                <Button variant="ghost" size="md" onClick={() => { void disable() }} data-connecting-cancel>
+              <div style={s.actionsRight}>
+                <Button variant="outline" size="md" onClick={() => { void disable() }} data-connecting-cancel>
                   {t('stop')}
                 </Button>
               </div>
             )}
           </div>
         ) : (
-          <div>
+          <div style={s.actionsRight}>
             <Button variant="primary" size="md" onClick={() => { void enable() }} disabled={busy}>
               {t('enable')}
             </Button>

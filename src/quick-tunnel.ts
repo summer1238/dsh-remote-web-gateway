@@ -8,9 +8,12 @@ import { ProxyAgent } from 'undici'
 import {
   cloudflaredAssetFor,
   CLOUDFLARED_PINNED_VERSION,
+  isArchivedAsset,
   isRunnableAsset,
   managedBinaryName,
+  type CloudflaredAsset,
 } from './cloudflared-assets.js'
+import { extractCloudflaredBinary } from './cloudflared-archive.js'
 import {
   resolveDownloadSources,
   type DownloadSource,
@@ -431,14 +434,27 @@ async function sha256OfFile(path: string): Promise<string> {
  *      NotSigned binary still passes — the pinned hash + version are the
  *      primary gates, Authenticode is never the only one.
  *
+ * For a `.tgz` (darwin) asset the file examined is the previously EXTRACTED
+ * binary, whose byte size and hash are NOT the pinned values (those belong to
+ * the container archive). Only the `--version` gate can apply, and it reuses
+ * the identical pinned-version check.
+ *
  * Any failure throws a {@link TunnelStartError} with a stable code.
  */
-export async function defaultVerifyBinary(binaryPath: string): Promise<void> {
-  const asset = cloudflaredAssetFor(process.platform, process.arch)
+export async function defaultVerifyBinary(
+  binaryPath: string,
+  asset: CloudflaredAsset = cloudflaredAssetFor(process.platform, process.arch),
+): Promise<void> {
+  if (isArchivedAsset(asset)) {
+    // darwin: the file is the extracted binary, not the .tgz — the pinned
+    // size/SHA-256 describe the container, so the runnable gate is version-only.
+    await verifyRunnableVersion(binaryPath)
+    return
+  }
   if (!isRunnableAsset(asset)) {
     throw new TunnelStartError(
       'unsupported-platform',
-      `the ${asset.assetName} package (${asset.kind}) is not runnable on this round's verifier; extraction is not implemented yet`,
+      `the ${asset.assetName} package (${asset.kind}) is not runnable on this round's verifier`,
     )
   }
   const size = (await stat(binaryPath)).size
@@ -451,6 +467,14 @@ export async function defaultVerifyBinary(binaryPath: string): Promise<void> {
     throw new TunnelStartError('checksum-mismatch',
       'cloudflared SHA-256 does not match the pinned official checksum; the binary is rejected')
   }
+  await verifyRunnableVersion(binaryPath)
+  if (process.platform === 'win32') {
+    await verifyAuthenticodeIfPresent(binaryPath)
+  }
+}
+
+/** Run `<binary> --version` and require it to report the pinned version. */
+async function verifyRunnableVersion(binaryPath: string): Promise<void> {
   let versionOutput: string
   try {
     versionOutput = await execFileCapture(binaryPath, ['--version'])
@@ -462,9 +486,36 @@ export async function defaultVerifyBinary(binaryPath: string): Promise<void> {
     throw new TunnelStartError('version-mismatch',
       `cloudflared reported a different version than the pinned ${CLOUDFLARED_PINNED_VERSION}; the binary is rejected`)
   }
-  if (process.platform === 'win32') {
-    await verifyAuthenticodeIfPresent(binaryPath)
+}
+
+/**
+ * Verify the RAW downloaded artifact (before any extraction/rename) against
+ * the pinned trust anchor. This is the download-time gate:
+ *
+ *   - `tgz` (darwin): the file is the container archive — verify its size and
+ *     SHA-256 only (a gzip archive cannot run `--version`); the extracted
+ *     binary is gated separately by {@link defaultVerifyBinary};
+ *   - `exe`/`bin`: the full runnable chain (delegates to
+ *     {@link defaultVerifyBinary}).
+ */
+export async function defaultVerifyDownloadedAsset(
+  path: string,
+  asset: CloudflaredAsset = cloudflaredAssetFor(process.platform, process.arch),
+): Promise<void> {
+  if (isArchivedAsset(asset)) {
+    const size = (await stat(path)).size
+    if (size !== asset.sizeBytes) {
+      throw new TunnelStartError('size-mismatch',
+        `cloudflared archive size mismatch: expected ${String(asset.sizeBytes)} bytes, got ${String(size)}`)
+    }
+    const hash = await sha256OfFile(path)
+    if (hash !== asset.sha256) {
+      throw new TunnelStartError('checksum-mismatch',
+        'cloudflared archive SHA-256 does not match the pinned official checksum; the archive is rejected')
+    }
+    return
   }
+  return defaultVerifyBinary(path, asset)
 }
 
 /**
@@ -723,11 +774,6 @@ interface RouteAttempt {
  * decide whether switching is worthwhile.
  */
 async function attemptDownloadRoute(attempt: RouteAttempt): Promise<void> {
-  const asset = cloudflaredAssetFor(process.platform, process.arch)
-  if (!isRunnableAsset(asset)) {
-    throw new TunnelStartError('unsupported-platform',
-      `the ${asset.assetName} package (${asset.kind}) is not runnable on this round's verifier; extraction is not implemented yet`)
-  }
   await mkdir(attempt.cacheDir, { recursive: true })
   const temporary = join(attempt.cacheDir, `cloudflared.download.${String(process.pid)}.part`)
   const {
@@ -917,13 +963,37 @@ async function attemptDownloadRoute(attempt: RouteAttempt): Promise<void> {
         `cloudflared download size mismatch: expected ${String(totalBytes)} bytes, got ${String(receivedBytes)}`,
         { receivedBytes })
     }
-    await attempt.verify(temporary) // size + SHA-256 + --version + Authenticode before it becomes the cached binary
-    try {
-      await rename(temporary, attempt.dest)
-    } catch (error) {
-      throw new TunnelStartError('download-failed',
-        `cloudflared download could not be finalized (${error instanceof Error ? error.message : String(error)})`,
-        { receivedBytes })
+    const asset = cloudflaredAssetFor(process.platform, process.arch)
+    if (isArchivedAsset(asset)) {
+      // darwin .tgz: the raw-artifact gate is archive-specific (size + SHA-256;
+      // `--version` cannot run on a gzip archive), then extract, then gate the
+      // RUNNABLE result (version-only — the pinned size/SHA-256 belong to the
+      // .tgz). The injected verifyBinary is the RUNNABLE gate, so it is NOT
+      // used on the raw archive; the archive verifier is used explicitly.
+      await defaultVerifyDownloadedAsset(temporary)
+      await extractCloudflaredBinary(temporary, attempt.dest)
+      try {
+        await defaultVerifyBinary(attempt.dest)
+      } catch (error) {
+        // Never leave a damaged extracted binary in the managed cache.
+        await rm(attempt.dest, { force: true }).catch(() => {})
+        throw error instanceof TunnelStartError
+          ? error
+          : new TunnelStartError('binary-rejected',
+            `extracted cloudflared failed the runnable gate (${error instanceof Error ? error.message : String(error)}); the archive is rejected`,
+            { receivedBytes })
+      }
+    } else {
+      // exe/bin: the raw artifact IS the runnable binary — full chain, then
+      // atomic rename.
+      await attempt.verify(temporary)
+      try {
+        await rename(temporary, attempt.dest)
+      } catch (error) {
+        throw new TunnelStartError('download-failed',
+          `cloudflared download could not be finalized (${error instanceof Error ? error.message : String(error)})`,
+          { receivedBytes })
+      }
     }
   } catch (error) {
     if (error instanceof TunnelStartError) throw error
@@ -968,7 +1038,7 @@ async function attemptDownloadRoute(attempt: RouteAttempt): Promise<void> {
 export async function defaultDownloadBinary(
   cacheDir: string,
   dest: string,
-  verify: (path: string) => Promise<void>,
+  verify: (path: string) => Promise<void> = defaultVerifyDownloadedAsset,
   onProgress?: (progress: DownloadProgress) => void,
   timeouts: { idleMs?: number; overallMs?: number; overallMinBytes?: number } = {},
 ): Promise<void> {

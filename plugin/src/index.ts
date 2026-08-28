@@ -82,6 +82,10 @@ export function apply(ctx: Context, config?: unknown): void {
       config: resolved,
       logger,
       pluginRootDir,
+      // R07: after pairing, bounce the phone to the launch-token URL instead of
+      // bare `/`. `authenticatedUrl` mints DSH's own browser session cookie on
+      // the phone; the gateway's device-session cookie alone is NOT enough.
+      authRootUrl: (origin) => ctx.connection.authenticatedUrl(origin),
     }).then((created) => {
       runtime = created
       ctx.logger.info('[dsh-remote-web-gateway] runtime ready; tunnel is OFF until the user enables remote access')
@@ -106,7 +110,7 @@ export function apply(ctx: Context, config?: unknown): void {
     const handler: ConnectionRpcHandler = async (endpoint, payload) => {
       return await createRpcHandler(() => runtime)(endpoint, payload)
     }
-    const dispose = ctx.connection.rpc.handle(REMOTE_RPC_CHANNEL, handler, { authority: 'loopback' })
+    const dispose = ctx.connection.rpc.handle(REMOTE_RPC_CHANNEL, handler)
     ctx.logger.info('[dsh-remote-web-gateway] management RPC registered on %s (loopback-only)', REMOTE_RPC_CHANNEL)
     return dispose
   }, 'dsh-remote-web-gateway: loopback management rpc')
@@ -122,7 +126,6 @@ export function apply(ctx: Context, config?: unknown): void {
     const dispose = ctx.connection.rpc.handle(
       WORKSPACE_BROWSE_CHANNEL,
       createWorkspaceBrowseHandler(),
-      { authority: 'loopback' },
     )
     ctx.logger.info('[dsh-remote-web-gateway] workspace browse RPC registered on %s (device-session authenticated via the gateway)', WORKSPACE_BROWSE_CHANNEL)
     return dispose

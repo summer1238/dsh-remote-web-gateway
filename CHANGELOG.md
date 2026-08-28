@@ -37,6 +37,30 @@ Rules:
 
 ## Version history
 
+## [0.2.2] - 2026-08-28
+
+### 新增
+- 更新检查增加 GitHub Releases 回退源：npm 注册表不可达（例如被墙）时改用 GitHub Release 列表作为只读信号，设置页仍能看到最新的稳定版本
+- macOS 平台支持 Cloudflare Tunnel 组件下载：darwin `cloudflared` 以 `.tgz` 压缩包分发，现可下载并解压后使用
+
+### 优化
+- 设置导航「远程控制」图标改为单个 DSH 原生镂空窗口图形，与系统图标大小和风格一致（此前为两台设备填色图形，视觉拥挤）
+- 远程控制区「停止 / 复制地址 / 停止远程控制 / 撤销 / 撤销全部设备」与「检查更新 / 绑定 GitHub / 解除绑定 / 保存设置 / 稍后」按钮统一为带边框的 outline 样式，全页按钮层级一致、更易识别为按钮
+- 更新卡片：已是最新时额外显示「上次检查 <时间>」；文案区分为「当前已经是最新版本」与「检查更新失败，请稍后重试」
+
+### 修复
+- 修复手机扫码配对后无法进入 DSH（浏览器停留在「dsh web authentication required; reopen the URL printed by dsh web」）：配对成功改为跳转到 DSH 的已认证启动链接（含 launch token），一次拿到网关层 + DSH 层双重会话，不再因缺少 DSH 浏览器会话被 401 拦截
+- 修复更新卡片点击「稍后」后错误显示「正在检查更新…」：稍后进入独立的「已选择稍后更新」状态，不再回到检查中并卡住
+- 修复 macOS 安装时报「当前平台暂未支持」：darwin `.tgz` 资产经固定版本 + SHA-256 校验后解压为单个 `cloudflared` 可执行文件，再以 `--version` 复验（此前视为不可运行并抛 `unsupported-platform`）
+- 修复更新检查在 npm 与 GitHub 均不可达时显示误导性「正式版本发布到 npm 后即可在线检查」的文案
+
+### 安全
+- `.tgz` 解压只接受单个名为 `cloudflared` 的常规文件；拒绝路径穿越 / 绝对路径 / 符号链接 / 目录 / 多条目归档，防止被篡改归档注入任意路径
+
+### 兼容性
+- darwin：Cloudflare Tunnel 组件可下载并解压，`--version` 运行门检查通过；darwin 真机端到端（隧道启动 / 配对 / DSH 访问）仍需在 Mac 上人工验收
+- Windows x64 仍为唯一 `validated: true` 平台；darwin 尚未声明已验证
+
 ## [0.2.1] - 2026-08-21
 
 Mobile Experience Update 正式稳定版（npm `latest`）；RC `0.2.1-rc.1` 已由人工真机/仿真验收通过。

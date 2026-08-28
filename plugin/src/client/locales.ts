@@ -79,15 +79,18 @@ export type RemoteAccessKey =
   | 'sourceNote'
   | 'saveSettings'
   | 'settingsSaved'
+  | 'settingsSaving'
   | 'updateTitle'
   | 'currentVersion'
   | 'checkUpdate'
   | 'checkingUpdate'
   | 'updateAvailable'
   | 'upToDate'
+  | 'lastCheckAt'
   | 'updateNotesUnavailable'
   | 'updateNow'
   | 'later'
+  | 'updatePostponed'
   | 'updating'
   | 'updateInstalled'
   | 'updateFailed'
@@ -200,19 +203,22 @@ export const zh: Record<RemoteAccessKey, string> = {
   sourceNote: '自动模式优先使用 Cloudflare 官方源。官方源不可用时会尝试备用下载镜像。所有下载文件均会经过完整性和数字签名校验。',
   saveSettings: '保存设置',
   settingsSaved: '已保存',
+  settingsSaving: '正在保存…',
   updateTitle: '插件更新',
   currentVersion: '当前版本',
   checkUpdate: '检查更新',
   checkingUpdate: '正在检查更新…',
   updateAvailable: '发现新版本',
-  upToDate: '已是最新版本',
+  upToDate: '当前已经是最新版本',
+  lastCheckAt: '上次检查',
   updateNotesUnavailable: '更新说明暂时无法加载',
   updateNow: '立即更新',
   later: '稍后',
+  updatePostponed: '已选择稍后更新',
   updating: '正在更新…',
   updateInstalled: '更新已安装，需要重启 DSH 后生效',
   updateFailed: '更新失败，当前版本继续运行',
-  updateUnavailable: '暂时无法检查更新。正式版本发布到 npm 后即可在线检查。',
+  updateUnavailable: '检查更新失败，请稍后重试',
   githubTitle: 'GitHub 身份认证',
   githubUnbound: '未绑定',
   githubBound: '已绑定',
@@ -315,19 +321,22 @@ export const en: Record<RemoteAccessKey, string> = {
   sourceNote: 'Auto mode prefers the official Cloudflare source. When it is unavailable, verified backup mirrors are tried. Every downloaded file passes full integrity and digital-signature verification.',
   saveSettings: 'Save settings',
   settingsSaved: 'Saved',
+  settingsSaving: 'Saving…',
   updateTitle: 'Plugin updates',
   currentVersion: 'Current version',
   checkUpdate: 'Check for updates',
   checkingUpdate: 'Checking for updates…',
   updateAvailable: 'New version available',
   upToDate: 'You are up to date',
+  lastCheckAt: 'Last checked',
   updateNotesUnavailable: 'Release notes are unavailable right now',
   updateNow: 'Update now',
   later: 'Later',
+  updatePostponed: 'Update postponed',
   updating: 'Updating…',
   updateInstalled: 'Update installed — restart DSH to apply',
   updateFailed: 'Update failed — the current version keeps running',
-  updateUnavailable: 'Update check is unavailable right now. It will work once the release is published to npm.',
+  updateUnavailable: 'Update check failed — try again later',
   githubTitle: 'GitHub authentication',
   githubUnbound: 'Not bound',
   githubBound: 'Bound',

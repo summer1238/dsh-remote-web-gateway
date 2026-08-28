@@ -18,13 +18,14 @@
  *
  * Only `win32-x64` is end-to-end verified in this round (the smoke test in
  * the R04 report). Every other mapping below points at a REAL official asset
- * with its REAL official hash; downloading and verifying those is generic,
- * but .tgz extraction (darwin) is not implemented yet and fails closed with
- * `unsupported-platform` rather than guessing. Nothing in the code or UI
- * claims those platforms are supported: `validated: true` is set ONLY for
- * the platform that passed a real public smoke test, and
- * {@link isPlatformValidated} is the single source of truth the status
- * surface/report wording uses.
+ * with its REAL official hash; downloading and verifying those is generic.
+ * A darwin `.tgz` is extracted (via `src/cloudflared-archive.ts`) into the
+ * single `cloudflared` executable, then gated by `--version` (the pinned
+ * size/SHA-256 belong to the container archive, not the extracted binary).
+ * Nothing in the code or UI claims an unvalidated platform is supported:
+ * `validated: true` is set ONLY for the platform that passed a real public
+ * smoke test, and {@link isPlatformValidated} is the single source of truth
+ * the status surface/report wording uses.
  */
 
 export const CLOUDFLARED_PINNED_VERSION = '2026.8.2'
@@ -144,10 +145,19 @@ export function cloudflaredAssetFor(platform: string, arch: string): Cloudflared
 /**
  * Whether a packaged asset can be run as a plain executable without extra
  * extraction steps. Only the plain `exe`/`bin` kinds are runnable; a `.tgz`
- * (darwin) is not supported by this round's verifier.
+ * (darwin) is NOT directly runnable — it is extracted first (see
+ * {@link isArchivedAsset}).
  */
 export function isRunnableAsset(asset: CloudflaredAsset): boolean {
   return asset.kind === 'exe' || asset.kind === 'bin'
+}
+
+/**
+ * Whether a packaged asset is a tarball that must be extracted into a plain
+ * executable before it can run. Only the darwin `.tgz` assets are archived.
+ */
+export function isArchivedAsset(asset: CloudflaredAsset): boolean {
+  return asset.kind === 'tgz'
 }
 
 /** Managed cache filename for the host platform (no extension on POSIX). */

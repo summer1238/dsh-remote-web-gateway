@@ -33,6 +33,7 @@ const s = {
     gap: 10,
   },
   row: { display: 'flex', alignItems: 'center' as const, gap: 10, flexWrap: 'wrap' as const },
+  actionsRight: { display: 'flex', alignItems: 'center' as const, justifyContent: 'flex-end' as const, gap: 10 },
   title: { fontSize: 13, fontWeight: 600, margin: 0, color: 'var(--dsw-alias-label-primary, inherit)' },
   hint: { fontSize: 12, lineHeight: 1.5, margin: 0, color: 'var(--dsw-alias-label-secondary, #6b7280)' },
   code: {
@@ -186,15 +187,15 @@ export function GithubBindCard({ api, t }: GithubBindCardProps) {
             @{state.githubLogin} · id {String(state.githubUserId)}
             {state.boundAt !== undefined ? ` · ${formatTime(state.boundAt)}` : ''}
           </p>
-          <div>
-            <Button variant="ghost" size="md" onClick={() => { void unbind() }} disabled={busy}>
+          <div style={s.actionsRight}>
+            <Button variant="outline" size="md" onClick={() => { void unbind() }} disabled={busy}>
               {t('githubUnbind')}
             </Button>
           </div>
         </>
       ) : (
-        <div>
-          <Button variant="ghost" size="md" onClick={() => { void bind() }} disabled={busy || polling}>
+        <div style={s.actionsRight}>
+          <Button variant="primary" size="md" onClick={() => { void bind() }} disabled={busy || polling}>
             {t('githubBind')}
           </Button>
         </div>

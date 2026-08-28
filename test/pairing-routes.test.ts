@@ -81,6 +81,7 @@ describe('pairing routes', () => {
       sessionTtlMs: 30 * 24 * 60 * 60_000,
       logger: captured.logger,
       now: () => new Date(current),
+      ...(typeof overrides.resolveAuthRoot === 'function' ? { resolveAuthRoot: overrides.resolveAuthRoot as () => string | undefined } : {}),
     })
     const server = createServer((request, response) => {
       void routes.handle(request, response).then(handled => {
@@ -187,6 +188,33 @@ describe('pairing routes', () => {
 
     // The ticket is gone after a successful claim.
     expect(pairing.claim(ticket.secret)).toEqual({ ok: false, reason: 'rejected' })
+  })
+
+  it('includes a DSH auth-root redirect when the host resolver is wired', async () => {
+    const authRoot = 'https://example.dsh.app/?token=RQaun1za4p4LJKsBbqI8-g'
+    const { port, pairing } = await setup({ resolveAuthRoot: () => authRoot })
+    const ticket = pairing.issue()
+    const result = await request(port, {
+      method: 'POST',
+      path: '/pair/claim',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ secret: ticket.secret, name: '我的手机' }),
+    })
+    expect(result.status).toBe(200)
+    expect(JSON.parse(result.body)).toEqual({ ok: true, redirect: authRoot })
+  })
+
+  it('omits the redirect field when no DSH auth-root resolver is wired', async () => {
+    const { port, pairing } = await setup()
+    const ticket = pairing.issue()
+    const result = await request(port, {
+      method: 'POST',
+      path: '/pair/claim',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ secret: ticket.secret, name: '我的手机' }),
+    })
+    expect(result.status).toBe(200)
+    expect(result.body).toBe('{"ok":true}')
   })
 
   it('claims with the manual code case-insensitively', async () => {

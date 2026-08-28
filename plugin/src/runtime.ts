@@ -65,6 +65,13 @@ export interface RemoteRuntimeOptions {
   readonly logger: GatewayLogger
   /** Installed plugin package root (reads package.json for the version). */
   readonly pluginRootDir: string
+  /**
+   * R07: build DSH's browser-authenticated root URL for an origin. After a
+   * successful pair the phone is bounced to this instead of bare `/`, because
+   * DSH's web server requires its own session cookie (minted by the `?token=`
+   * launch URL). Injected by the cordis adapter over `ctx.connection.authenticatedUrl`.
+   */
+  readonly authRootUrl?: (origin: string) => string
   /** Test injection for the Windows ACL hardening step. */
   readonly hardenDir?: DirHardener
   /** Test injection: replace the QuickTunnelService instead of creating one. */
@@ -209,6 +216,16 @@ export async function createRemoteRuntime(options: RemoteRuntimeOptions): Promis
     sessionTtlMs: options.config.sessionTtlMs,
     logger: options.logger,
     github: githubRoutes,
+    // R07: bounce a freshly-paired phone to DSH's browser-authenticated root
+    // (it carries the `?token=` launch token that mints DSH's own session
+    // cookie). When the origin is CLOSED or the adapter supplied no resolver,
+    // the pairing page falls back to bare `/` (unauthenticated → DSH index
+    // 401) — the pre-fix behavior, still correct for tests.
+    resolveAuthRoot: () => {
+      const origin = publicOrigin.get()
+      if (origin === undefined || options.authRootUrl === undefined) return undefined
+      return options.authRootUrl(origin.origin)
+    },
   })
   const gateway: RunningGateway = await startGateway(config, {
     authenticator: createPairingAuthenticator({ sessions }),

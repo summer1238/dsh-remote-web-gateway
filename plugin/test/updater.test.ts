@@ -9,13 +9,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { createUpdateService, readPluginVersion, sanitizeReleaseNotes, type UpdateService } from '../src/updater.js'
+import { createUpdateService, githubTagVersion, pickLatestStableRelease, readPluginVersion, sanitizeReleaseNotes, type UpdateService } from '../src/updater.js'
 
 const silentLogger = { info: () => {}, warn: () => {} }
 
 interface FakeHandlers {
   registry?: 'throw' | number | { version: string }
+  /** Single-tag notes fetch (GITHUB_RELEASE_URL) — used when npm succeeds. */
   github?: number | { body: string }
+  /** Releases-list fetch (GITHUB_RELEASES_URL) — used as the npm fallback. */
+  githubList?: number | Array<Record<string, unknown>>
 }
 
 function fakeFetch(handlers: FakeHandlers): { fetch: (url: string, init?: RequestInit) => Promise<Response>; calls: string[] } {
@@ -28,10 +31,15 @@ function fakeFetch(handlers: FakeHandlers): { fetch: (url: string, init?: Reques
       if (typeof handlers.registry === 'number') return new Response('err', { status: handlers.registry })
       return new Response(JSON.stringify(handlers.registry), { status: 200, headers: { 'content-type': 'application/json' } })
     }
-    if (url.includes('api.github.com')) {
+    if (url.includes('/releases/tags/')) {
       if (handlers.github === undefined) return new Response('not found', { status: 404 })
       if (typeof handlers.github === 'number') return new Response('err', { status: handlers.github })
       return new Response(JSON.stringify(handlers.github), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    if (url.includes('api.github.com')) {
+      if (handlers.githubList === undefined) return new Response('not found', { status: 404 })
+      if (typeof handlers.githubList === 'number') return new Response('err', { status: handlers.githubList })
+      return new Response(JSON.stringify(handlers.githubList), { status: 200, headers: { 'content-type': 'application/json' } })
     }
     return new Response('nope', { status: 404 })
   }
@@ -141,6 +149,96 @@ describe('update check', () => {
     await service.check(true) // manual → network
     expect(calls.length).toBe(2)
   })
+})
+
+describe('GitHub Releases fallback (npm unreachable)', () => {
+  const gh = (tag: string, body?: string, flags: Partial<{ draft: boolean; prerelease: boolean }> = {}): Record<string, unknown> => ({
+    tag_name: tag,
+    draft: false,
+    prerelease: false,
+    ...(body === undefined ? {} : { body }),
+    ...flags,
+  })
+
+  it('offers a newer stable release from GitHub when npm is down', async () => {
+    const { service } = make({
+      fetchHandlers: {
+        registry: 'throw',
+        githubList: [gh('v0.2.0-rc.2', '', { prerelease: true }), gh('release-0.1.9'), gh('v0.2.0', '✨ 一键更新\n- 修复注入')],
+      },
+    })
+    const view = await service.check(true)
+    expect(view.phase).toBe('available')
+    expect(view.latestVersion).toBe('0.2.0')
+    expect(view.notes).toContain('一键更新')
+    expect(view.notesUnavailable).toBeUndefined()
+  })
+
+  it('reports up-to-date when the GitHub fallback is not newer', async () => {
+    const { service } = make({
+      currentVersion: '0.2.0',
+      fetchHandlers: { registry: 'throw', githubList: [gh('v0.2.0')] },
+    })
+    const view = await service.check(true)
+    expect(view.phase).toBe('up-to-date')
+  })
+
+  it('preserves the npm error code when both sources are down', async () => {
+    const network = make({ fetchHandlers: { registry: 'throw' } })
+    const networkView = await network.service.check(true)
+    expect(networkView.phase).toBe('unavailable')
+    expect(networkView.error).toBe('network')
+
+    const registry = make({ fetchHandlers: { registry: 500 } })
+    const registryView = await registry.service.check(true)
+    expect(registryView.phase).toBe('unavailable')
+    expect(registryView.error).toBe('registry')
+  })
+})
+
+describe('pure GitHub release helpers', () => {
+  it('accepts only v-prefixed strict-semver tags', () => {
+    expect(githubTagVersion('v0.2.0')).toBe('0.2.0')
+    expect(githubTagVersion('v1.2.3-rc.1')).toBe('1.2.3-rc.1')
+    expect(githubTagVersion('0.2.0')).toBeUndefined()
+    expect(githubTagVersion('vfoo')).toBeUndefined()
+    expect(githubTagVersion(123)).toBeUndefined()
+  })
+
+  it('picks the max STABLE release from a list, skipping drafts/prereleases/non-v tags', () => {
+    const picked = pickLatestStableRelease([
+      ghRelease('v0.2.0-rc.2', { prerelease: true }),
+      ghRelease('release-0.1.9'),
+      ghRelease('v0.1.0'),
+      ghRelease('v0.2.0', { body: '新版本' }),
+    ])
+    expect(picked?.version).toBe('0.2.0')
+    expect(picked?.notes).toBe('新版本')
+  })
+
+  it('returns undefined for an empty or non-array list', () => {
+    expect(pickLatestStableRelease([])).toBeUndefined()
+    expect(pickLatestStableRelease('nope')).toBeUndefined()
+    expect(pickLatestStableRelease({})).toBeUndefined()
+  })
+
+  it('flags a body-less release as notesUnavailable', () => {
+    const picked = pickLatestStableRelease([ghRelease('v0.2.0', { body: '   ' })])
+    expect(picked?.version).toBe('0.2.0')
+    expect(picked?.notesUnavailable).toBe(true)
+    expect(picked?.notes).toBeUndefined()
+  })
+})
+
+const ghRelease = (
+  tag: string,
+  flags: Partial<{ body: string; draft: boolean; prerelease: boolean }> = {},
+): Record<string, unknown> => ({
+  tag_name: tag,
+  draft: false,
+  prerelease: false,
+  body: '',
+  ...flags,
 })
 
 describe('update apply', () => {

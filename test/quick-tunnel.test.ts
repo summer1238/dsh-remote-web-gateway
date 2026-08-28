@@ -160,9 +160,10 @@ describe('pinned cloudflared asset table', () => {
     expect(() => cloudflaredAssetFor('freebsd', 'x64')).toThrow(/not supported/)
   })
 
-  it('flags .tgz darwin assets as not runnable by this round', () => {
+  it('flags .tgz darwin assets as not runnable DIRECTLY (they are extracted first)', () => {
     expect(isRunnableAsset(cloudflaredAssetFor('win32', 'x64'))).toBe(true)
     expect(isRunnableAsset(cloudflaredAssetFor('linux', 'arm64'))).toBe(true)
+    // darwin .tgz is not directly runnable — it is extracted into `cloudflared`.
     expect(isRunnableAsset(cloudflaredAssetFor('darwin', 'arm64'))).toBe(false)
   })
 

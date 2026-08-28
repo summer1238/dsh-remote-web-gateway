@@ -56,3 +56,128 @@ Get-Process cloudflared -ErrorAction SilentlyContinue | Select-Object Id, StartT
 ## Legacy V1
 
 V1（ngrok + Windows 登录任务监督器）的运行/运维手册已归档为 Legacy，见被标记的 V1 文档；V2 不再默认使用 ngrok。
+
+# npm Release Workflow
+
+本文记录从发布前检查到 GitHub Release 的完整 npm 发布流程。流程已在 v0.2.1 实际成功发布中验证（npm `latest: 0.2.1`）。
+
+## 1. 发布前检查
+
+确认 Git 与版本状态：
+
+```bash
+git status                 # 工作树干净（无未提交修改）
+git log --oneline -3       # main 已包含目标提交
+git tag --list vX.Y.Z      # release tag 已创建
+```
+
+- package version 正确：`plugin/package.json` 与根 `package.json` 的 `version` 一致（v0.2.1 两处均为 `0.2.1`）；
+- 版本收口（`x.y.z-rc.n` → `x.y.z`）与 CHANGELOG `[x.y.z]` 条目应在发布前完成（格式见 CHANGELOG.md）；
+- 构建顺序：**先根 `pnpm run build`（→ `dist/`），再 `cd plugin && pnpm run build`**（`prebuild` 会先 `node scripts/vendor-core.mjs` 把根 `dist/` 拷入 `plugin/vendor/`，然后 tsc + tsdown 产出 `plugin/lib/`）；只 build 一端会导致 vendor 拷贝与内容不匹配，发布包必须两端都 build；
+- release 分支：仓库约定每个稳定版从当前 `main` 顶部切出 `release/vX.Y.Z`（快照，与 main 同内容），打 tag 后推送；后续小修在 `maintenance/v1` 等维护分支上单独维护。
+
+检查 npm 身份与当前 dist-tags：
+
+```bash
+npm whoami                                     # 当前登录的 npm 账号
+npm view dsh-remote-web-gateway dist-tags --json   # 发布前 dist-tags 基线
+```
+
+- 发布前确认 `latest` 指向上一个稳定版（v0.2.1 发布前为 `0.2.0`），避免误覆盖或误发 pre-release。
+
+## 2. npm Authentication
+
+npm 使用 **Access Token** 发布（v0.2.1 实际流程）：
+
+1. 打开 npm 网站 → 右上角头像 → **Settings → Access Tokens**；
+2. 点击 **Generate New Token**；
+3. 推荐 **Granular Access Token**：
+   - Packages：选择 `dsh-remote-web-gateway`；
+   - 权限：**Read and write**；
+4. 需要勾选 **Enable: Bypass two-factor authentication (2FA)**（自动化/终端发布所需；若 npm 策略不允许，见 §6 注意事项）；
+5. 生成 token 后：
+   - **不要提交仓库**（token 是机密）；
+   - **不要上传聊天记录 / 不要粘贴到 issue 或截图**；
+6. 配置到本机 npm：
+
+```bash
+npm config set //registry.npmjs.org/:_authToken=<TOKEN>
+```
+
+7. 验证登录：
+
+```bash
+npm whoami
+```
+
+输出应为你的 npm 用户名；若报错或显示其他账号，先修正 token 再继续。
+
+## 3. Publish
+
+进入发布包根目录：
+
+```bash
+cd plugin/
+```
+
+执行：
+
+```bash
+npm publish --tag latest
+```
+
+- **必须显式 `--tag latest`**：不带 tag 时 npm 默认也是 `latest`，但显式声明可避免把 pre-release（如 `x.y.z-rc.1`）误挂到 `latest`；
+- 发布前自动执行 `prepack` 脚本：`node scripts/verify-client-boundary.mjs`（校验 `lib/client.js` 能经 DSH 客户端模块表加载，PASS 才继续打包/发布）；
+- 若 token 未启用 Bypass 2FA，发布时在 owner 终端交互式输入 OTP。
+
+成功输出（v0.2.1 实测）：
+
+```text
++ dsh-remote-web-gateway@0.2.1
+```
+
+## 4. 发布验证
+
+```bash
+npm view dsh-remote-web-gateway dist-tags --json
+```
+
+确认：
+
+```json
+{ "rc": "0.2.0-rc.2", "latest": "0.2.1" }
+```
+
+- `latest` 指向刚发布的最新稳定版本（v0.2.1 实测 `latest: 0.2.1`）；
+- 未误发 pre-release：`latest` 绝不能是 `x.y.z-rc.*`；
+- 如需查看全部已发布版本：`npm view dsh-remote-web-gateway versions --json`。
+
+## 5. GitHub Release
+
+1. Git tag 已在发布前创建并推送（`release/vX.Y.Z` 从 `main` 顶部切出，与 main 同内容）：
+
+```bash
+git checkout -b release/vX.Y.Z main
+git tag -a vX.Y.Z -m "DSH Remote Web Gateway vX.Y.Z"
+git push origin main release/vX.Y.Z vX.Y.Z
+```
+
+2. 创建 GitHub Release（tag `vX.Y.Z`，目标仓库 `summer1238/dsh-remote-web-gateway`）：
+
+```bash
+gh release create vX.Y.Z --repo summer1238/dsh-remote-web-gateway \
+  --title "DSH Remote Web Gateway vX.Y.Z" \
+  --notes "<CHANGELOG [x.y.z] 条目正文>"
+```
+
+3. 设置：**Latest release**（正式版本，不勾选 pre-release）；不上传附件；
+4. 无 `gh` CLI 时可在 Web UI（`https://github.com/summer1238/dsh-remote-web-gateway/releases/new`）手动创建，选择 tag `vX.Y.Z`、标题 `DSH Remote Web Gateway vX.Y.Z`、正文同 CHANGELOG 条目。
+
+## 6. 注意事项
+
+- **npm token 不进入 Git**：token、`.npmrc`、`.env` 一律不提交（仓库 `.gitignore` 已忽略 `.env`、`*.log` 等；发布时仍需自觉遵守）；
+- **不提交 `.npmrc`**：`npm config set` 写入的是用户级配置（不在仓库内），仓库内不应出现含 token 的 `.npmrc`；
+- **token 过期需要重新生成**：npm 支持为 token 设置自动过期；发布报 `ENEEDAUTH` / 401 时重新生成并重配（§2 步骤 6）；
+- **npm 新策略可能影响 bypass 2FA token**：npm 对自动化 token 的 2FA 绕过策略可能收紧；若 Granular Token 无法启用 Bypass 2FA，发布需在 owner 终端交互式输入 OTP（不阻塞，仅流程变化）；
+- 发布前确认版本号与 dist-tag 语义（`latest` = 稳定版，`rc` = 预发布）；
+- 发布后 Updater 路径：存量用户 updater 以 npm `latest` 为版本来源、GitHub Release body 为更新说明（净化纯文本渲染）。

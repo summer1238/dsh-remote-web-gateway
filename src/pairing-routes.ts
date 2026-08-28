@@ -65,6 +65,14 @@ export interface PairingRouteDependencies {
   readonly now?: () => Date
   /** Optional GitHub Device-Flow login; absent = pairing-code only. */
   readonly github?: PairingGithubRoutes
+  /**
+   * Optional resolver for a browser-authenticated root URL. After a successful
+   * claim the phone is bounced to this URL instead of bare `/`: DSH's web
+   * server requires its OWN browser-session cookie (minted by the `?token=`
+   * launch URL), which the gateway's device-session cookie cannot satisfy. When
+   * the host cannot supply one (e.g. tests) the page falls back to `/`.
+   */
+  readonly resolveAuthRoot?: () => string | undefined
 }
 
 export interface PairingRoutes {
@@ -148,8 +156,9 @@ function pairPageHtml(githubEnabled: boolean): string {
           credentials: 'same-origin'
         }).then(function (response) {
           if (response.ok) {
-            location.href = '/';
-            return;
+            return response.json().then(function (body) {
+              location.href = (body && body.redirect) || '/';
+            });
           }
           return response.json().then(function (body) {
             throw new Error(body && body.error === 'try-later'
@@ -229,8 +238,8 @@ function pairPageHtml(githubEnabled: boolean): string {
             githubLink.href = res.body.verificationUri;
             githubBox.hidden = false;
             return pollGithub(res.body);
-          }).then(function () {
-            location.href = '/';
+          }).then(function (body) {
+            location.href = (body && body.redirect) || '/';
           }).catch(function (error) {
             github.disabled = false;
             githubBox.hidden = true;
@@ -251,7 +260,7 @@ function pairPageHtml(githubEnabled: boolean): string {
               });
             }).then(function (res) {
               var body = res.body || {};
-              if (res.ok && body.status === 'ready') return;
+              if (res.ok && body.status === 'ready') return body;
               if (res.ok && (body.status === 'pending' || body.status === 'slow_down')) {
                 if (body.intervalMs > 0) delay = body.intervalMs;
                 return new Promise(function (resolve) { setTimeout(resolve, delay * 1000); }).then(tick);
@@ -318,7 +327,7 @@ async function readJsonBody(request: IncomingMessage, limit: number): Promise<un
 }
 
 export function createPairingRoutes(dependencies: PairingRouteDependencies): PairingRoutes {
-  const { pairing, sessions, sessionTtlMs, logger, github } = dependencies
+  const { pairing, sessions, sessionTtlMs, logger, github, resolveAuthRoot } = dependencies
   const cookieMaxAgeSeconds = Math.max(1, Math.floor(sessionTtlMs / 1000))
 
   async function handleClaim(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -414,7 +423,9 @@ export function createPairingRoutes(dependencies: PairingRouteDependencies): Pai
       `${DEVICE_SESSION_COOKIE}=${created.rawToken}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${String(cookieMaxAgeSeconds)}`,
     ])
     logger.info({ event: 'pair_claim_succeeded', method: request.method, path, status: 200 })
-    send(response, 200, 'application/json; charset=utf-8', '{"ok":true}', false)
+    const authRoot = resolveAuthRoot?.()
+    send(response, 200, 'application/json; charset=utf-8',
+      authRoot === undefined ? '{"ok":true}' : JSON.stringify({ ok: true, redirect: authRoot }), false)
   }
 
   const JSON_CT = 'application/json; charset=utf-8'
@@ -495,7 +506,9 @@ export function createPairingRoutes(dependencies: PairingRouteDependencies): Pai
         `${DEVICE_SESSION_COOKIE}=${created.rawToken}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${String(cookieMaxAgeSeconds)}`,
       ])
       logger.info({ event: 'pair_github_flow_ready', method: request.method, path: safePath(request.url), status: 200 })
-      send(response, 200, JSON_CT, '{"status":"ready","ok":true}', false)
+      const authRoot = resolveAuthRoot?.()
+      send(response, 200, JSON_CT,
+        authRoot === undefined ? '{"status":"ready","ok":true}' : JSON.stringify({ status: 'ready', ok: true, redirect: authRoot }), false)
       return
     }
     if (result.status === 'pending' || result.status === 'slow_down') {
