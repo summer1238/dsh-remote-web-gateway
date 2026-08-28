@@ -173,6 +173,15 @@ gh release create vX.Y.Z --repo summer1238/dsh-remote-web-gateway \
 3. 设置：**Latest release**（正式版本，不勾选 pre-release）；不上传附件；
 4. 无 `gh` CLI 时可在 Web UI（`https://github.com/summer1238/dsh-remote-web-gateway/releases/new`）手动创建，选择 tag `vX.Y.Z`、标题 `DSH Remote Web Gateway vX.Y.Z`、正文同 CHANGELOG 条目。
 
+> **实测经验（v0.2.2）**：
+> - GitHub 直连不通（`dial tcp ...:443 connectex`）时，先设代理再跑 gh，代理端口以本机实际为准（Clash 默认 HTTP 7890）：
+>   ```powershell
+>   $env:HTTPS_PROXY="http://127.0.0.1:7890"
+>   $env:HTTP_PROXY="http://127.0.0.1:7890"
+>   ```
+> - 本机无 winget/scoop/choco 时，gh 用官方 zip 装到 `%LOCALAPPDATA%\Programs\GitHubCLI\bin\gh.exe`（不要用 setx 改 PATH，避免截断），以绝对路径调用。
+> - 设备登录流程：`gh auth login` 会先打印一次性码并提示 `Press Enter to open ...`；**按回车**让它自动开浏览器授权（不要手动开浏览器、不要把它输出的提示文字粘贴回终端）。授权后经 GitHub sudo 验证（2FA）即 `✓ Logged in as <user>`。
+
 ## 6. 注意事项
 
 - **npm token 不进入 Git**：token、`.npmrc`、`.env` 一律不提交（仓库 `.gitignore` 已忽略 `.env`、`*.log` 等；发布时仍需自觉遵守）；
