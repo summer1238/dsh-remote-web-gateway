@@ -46,7 +46,7 @@
 | `start-timeout` / `exit-before-ready` / `spawn-failed` | 隧道建立超时/启动失败，重试；持续失败看电脑网络/防火墙是否阻止 cloudflared 出站 |
 | `connection-lost` | 隧道建立后连接断开，公网入口已关闭 |
 | `internal` | 发生未预期的内部错误。请查看「诊断信息」中的稳定错误码后重试；原始原因保留在本地日志 |
-| `unsupported-platform` | 当前平台未验证（如 macOS：.tgz 无解压流程，fail closed）。仅 Windows x64 已验证 |
+| `unsupported-platform` | 当前平台无对应 asset / 无法运行（平台未映射，或该平台 asset 无法解压为可执行文件）。macOS x64/arm64 已在 v0.2.2 支持（`.tgz` 固定版本 + SHA-256 校验后解压并 `--version` 复验）；darwin 真机端到端仍待人工验收 |
 | `startup-failed` | 插件启动失败（状态文件损坏等，fail closed），查看 DSH 本地日志 |
 
 ### cloudflared 下载很慢 / 官方源无响应
@@ -126,9 +126,9 @@
 
 ## 五、更新
 
-### 「暂时无法检查更新」
+### 「检查更新失败，请稍后重试」
 
-- **原因**：你安装的版本未发布到 npm registry（如本地构建包），或 npm 当前不可达。
+- **原因**：你安装的版本未发布到 registry / GitHub，或 npm 与 GitHub 都当前不可达（v0.2.2 起 npm 不可达会回退 GitHub Releases 作为只读信号，仅当两者都不通才提示）。
 - **处理**：手动再点「检查更新」；不影响当前已安装版本继续运行。
 
 ### 「更新已安装，需要重启 DSH 后生效」

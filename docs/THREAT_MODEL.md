@@ -35,9 +35,10 @@
 | 公开目录浏览通道被滥用 | `/dsh-workspace-browse` 是**设备会话鉴权**的公开只读通道（非 loopback-only、非 deny 前缀）：仅 `list` 原语；缺省请求返回虚拟计算机根（Windows 逻辑盘清单），显式目录请求仍要求 fully-qualified path，并保持单层有界窗口 1000 项 + `truncated`、隐藏项平台约定与 AbortSignal；无 create/delete/modify；经网关对每个公开请求执行配对 / 设备会话认证 | R14/R14.3 单测 + 移动验收（撤销全部设备后同一请求 401） |
 | 代理 / 转发头伪造 | 代理前删除身份断言/转发头；Host/Origin/Fetch Metadata 栅栏 | 伪造头测试 |
 | WebSocket 认证绕过 | upgrade 前认证 + 同源策略 | 未认证 upgrade 拒绝测试 |
-| cloudflared 供应链被替换 | 固定版本 + 官方 SHA-256 + 大小 + `--version` + Authenticode；每次启动复验；损坏缓存删除重下 | 尺寸/哈希/版本/签名失败路径测试 |
-| PATH 上的假 cloudflared | 必须 Authenticode `Valid` + Cloudflare 签名才执行；否则忽略回退受管固定版本 | fake PATH 未签名 → managed 选中测试 |
+| cloudflared 供应链被替换 | 固定版本 + 官方 SHA-256；可执行体按平台校验：Windows `.exe`/`.bin` 再验大小 + Authenticode（Cloudflare 签名）+ `--version`；darwin `.tgz` 先校验归档大小+SHA-256，再解压为单个 `cloudflared` 后 `--version` 复验；每次启动复验；损坏缓存删除重下 | 尺寸/哈希/版本/签名失败路径测试 |
+| PATH 上的假 cloudflared | 必须 Authenticode `Valid` + Cloudflare 签名才执行；否则忽略回退受管固定版��� | fake PATH 未签名 → managed 选中测试 |
 | 恶意下载路径（镜像） | 镜像只是传输路径：下载文件始终执行与官方源相同的固定版本/哈希/签名验证；未通过审计的镜像绝不入表 | 镜像源列表审计 + 下载验证测试 |
+| 恶意归档注入（`.tgz` 解压逃逸） | 解压只接受单个名为 `cloudflared` 的常规文件；拒绝路径穿越 / 绝对路径 / 符号链接 / 目录 / 多条目归档 | 归档注入失败路径测试 |
 | GitHub 令牌泄露 | 仅内存、单次身份查询后即弃；不落盘/不落日志/不进浏览器 | token 永不出现在盘/日志断言测试 |
 | GitHub 设备码钓鱼（他人发来 Device Code 要求输入/批准） | 绑定流程只在用户主动点击后发起；配对页与设置页明确警示“只批准你本人刚发起的验证” | 文案断言测试 + 真人验收 |
 | 非允许 GitHub 身份登录 | 绑定 = 不可变数字 ID；不匹配 → 403，不签发会话 | wrong-user 403 测试 |
@@ -49,7 +50,7 @@
 
 ## 我们防什么 / 降低什么 / 不承诺什么
 
-- **我们防什么**：未授权访问（无凭据进不来）；配对票重放与猜测；公网调用管理操作；伪造转发头；未认证 WebSocket；被替换的 cloudflared 二进制；GitHub 设备码钓鱼（通过警示与流程边界）；点击劫持与跨站请求。
+- **我们防什么**：未授权访问（无凭据进不来）；配对票重放与猜测；公网调用管理操作；伪造转发头；未认证 WebSocket；被替换的 cloudflared 二进制；恶意归档解压注入（`.tgz` 路径穿越/符号链接）；GitHub 设备码钓鱼（通过警示与流程边界）；点击劫持与跨站请求。
 - **我们降低什么**：凭证泄露的长期影响（一次性 + 短 TTL）；设备丢失的影响（逐台撤销、立即生效）；下载路径被劫持的影响（固定哈希 + 签名，镜像不降低标准）。
 - **我们不承诺什么**：
   - **传输加密终止于 Cloudflare 边缘**；不声称应用层端到端加密。对云提供商零内容信任时应改用设备 VPN 或应用层端到端设计。

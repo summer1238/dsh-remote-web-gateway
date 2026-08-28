@@ -32,7 +32,7 @@ Agent / Session / Tools（DSH 本机能力）
 | Public Origin Controller | 隧道 URL 校验后才打开公网来源；隧道停止/崩溃先关闭 |
 | Quick Tunnel Service | cloudflared 生命周期 + 供应链校验（固定版本/SHA-256/Authenticode）|
 | Downloader / 网络适配 | cloudflared 二进制下载：网络路径（自定义代理 → 环境代理 → 系统代理 → 直连）× 下载源（官方源 → 已验证备用镜像）；镜像只是传输路径，验证标准不变 |
-| UpdateService | npm latest 检查 + GitHub notes + `dsh plugin update` 应用 + 版本复验 |
+| UpdateService | npm latest 检查 + GitHub Releases 回退源（只读信号）+ GitHub notes + `dsh plugin update` 应用 + 版本复验 |
 | GitHubAuthService | Device Flow（空 scope、令牌不落盘、流有界）；绑定身份 = 不可变数字 ID |
 | Phone UI 注入层（client） | 仅当设备分类为明确手机时注入手机样式与抽屉；平板/桌面使用 DSH 原生界面 |
 

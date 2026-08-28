@@ -8,7 +8,7 @@
 ## 固定源码基线
 
 - DSH 固定源码（本机验收基线）：`99f6f02fecdb7dff40c3fbc9470f5907c29f74ca`（tag `dsh-v0.1.0-rc.7`）
-- DSH Remote Web Gateway V2：`0.2.1`（Mobile Experience Update 正式稳定版）
+- DSH Remote Web Gateway V2：`0.2.2`（macOS 支持 + 更新 UX + 配对认证跳转 + 按钮/图标适配）
 - 插件兼容声明（peer）：DSH `0.1.0-rc.5+` 客户端包 / cordis `^4.0.1`
 
 ## Host（运行插件 + 隧道的电脑）
@@ -17,7 +17,7 @@
 |---|---|---|---|
 | Windows x64 | ✅ | ✅ | 真实公网 Quick Tunnel 冒烟 + 真实 DSH 插件加载 + 真实 E2E（配对→会话→代理→WS→撤销）；主要真实验证平台 |
 | Windows ia32 | ✅ | ❌ | resolver prepared：官方 asset 映射存在，无实机证据 |
-| macOS x64 / arm64 | ⚠️ | ❌ | resolver prepared：官方 asset 为 `.tgz`，当前无可靠解压流程，**fail closed**（`unsupported-platform`） |
+| macOS x64 / arm64 | ✅ | ❌ | resolver prepared：官方 asset 为 `.tgz`；已实现「固定版本 + SHA-256 校验 → 解压为单个 `cloudflared` → `--version` 复验」（v0.2.2）；darwin 真机端到端仍 pending 人工 |
 | Linux x64 / ia32 / arm / arm64 | ✅ | ❌ | resolver prepared：官方 asset 映射存在，无实机证据 |
 
 - **不宣传「Windows / macOS / Linux 全平台完整支持」**。仅 Windows x64 经过端到端验证。
@@ -51,9 +51,9 @@
 
 ## 自动化验证基线
 
-- Root：typecheck PASS · 236/236 测试 · build PASS
-- Plugin：verify（host+client）PASS · 222/222 测试（15 文件）· build + client-boundary PASS
-- 打包：tarball 审计通过（无 maps/绝对路径/敏感信息）；`npm pack --dry-run` 65 文件 / 146.7 kB（0.2.1）
+- Root：typecheck PASS · 249/249 测试 · build PASS
+- Plugin：verify（host+client）PASS · 229/229 测试（15 文件）· build + client-boundary PASS
+- 打包：tarball 审计通过（无 maps/绝对路径/敏感信息）；`npm pack --dry-run` 67 文件 / 157.0 kB（0.2.2）
 
 ## 人工验收状态
 

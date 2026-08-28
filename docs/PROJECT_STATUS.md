@@ -1,12 +1,12 @@
 # 项目状态（V2）
 
-> 最后更新：2026-08-21（v0.2.1 Stable Release Closure — R17）
+> 最后更新：2026-08-28（v0.2.2 Release Closure — R18）
 
 ## 当前阶段
 
-- **阶段：V2 `0.2.1`（Mobile Experience Update）发布准备完成** — 功能开发（R13/R14/R14.2/R14.3）与人工真机/仿真验收全部 PASS；Release Closure（R17）完成；`npm publish` / push / GitHub Release 待 owner 批准后执行。
-- **状态：Stable Release 待发布**。`0.2.1` 版本已收口；CHANGELOG 正式化；`0.2.1-rc.1` 移动体验真机/仿真验收（Android 手机 + 平板视觉 PASS）完成。当前 npm `latest: 0.2.0`（稳定版），发布后 `latest: 0.2.1`。
-- 剩余人工验收：iPhone / iPad / Desktop 视觉矩阵（见 COMPATIBILITY.md）——不影响 Stable 发布。
+- **阶段：V2 `0.2.2`（macOS 支持 + 更新 UX + 配对认证跳转）已发布** — 功能开发与 Release Closure（R18）完成；`npm publish --tag latest`（`latest: 0.2.2`）、`release/v0.2.2` + `v0.2.2` tag、GitHub 正式 Release 均已落地。
+- **状态：Stable Release 已发布**。`0.2.2` 已收口；CHANGELOG 正式化；当前 npm `latest: 0.2.2`。
+- 剩余人工验收：darwin（macOS x64/arm64）真机端到端、iPhone / iPad / Desktop 视觉矩阵（见 COMPATIBILITY.md）——均不影响已发布的 Stable。
 
 ## 已确认事实（V2）
 
@@ -20,9 +20,9 @@
 
 ## 自动化验证基线
 
-- Root：typecheck PASS · 236/236 测试 · build PASS（R08 移除 7 个 V1 测试文件后的计数）
-- Plugin：verify（host+client）PASS · 222/222 测试 · build + client-boundary PASS
-- `npm pack`：tarball 审计通过（LICENSE/NOTICE/lib/client/vendor/cordis.patch/package.json；无 maps/绝对路径/file:/workspace:/link:/node_modules/tests/secret）
+- Root：typecheck PASS · 249/249 测试 · build PASS（R08 移除 7 个 V1 测试文件后的计数；v0.2.2 基线上调）
+- Plugin：verify（host+client）PASS · 229/229 测试 · build + client-boundary PASS
+- `npm pack`：tarball 审计通过（LICENSE/NOTICE/lib/client/vendor/cordis.patch/package.json；无 maps/绝对路径/file:/workspace:/link:/node_modules/tests/secret）；v0.2.2 = 67 文件 / 157.0 kB
 - 隔离 scratch 安装 + 真实 DSH 加载：PASS（`0.2.0-rc.1`）
 
 ## R06C4D（Quick Tunnel Ready Gate — 防首次扫码 1033）
@@ -117,6 +117,18 @@ R06C4B（3208）✅、R06C4C1（3209）✅、R06C4D（3211）✅ 均已 PASS；�
 - 版本收口：root / plugin `0.2.1-rc.1` → `0.2.1`；CHANGELOG 新增 `[0.2.1]` 正式稳定版条目（规范五节）；SECURITY / COMPATIBILITY / 本文件版本表述同步；README / README_EN 无版本号表述，本轮未修改。
 - Release Closure Audit 全部检查通过（版本一致性、Git 状态、npm pack 产物审计、文档覆盖、发布安全），详见外部报告 `R15_RELEASE_CLOSURE_AUDIT.md`。
 - `npm publish --tag latest`（`0.2.1` > `0.2.0`，正常升级，不覆盖错误版本）/ push / GitHub Release 待 owner 批准后执行。
+
+## R18 — v0.2.2 Release Closure
+
+- 版本收口：root / plugin `0.2.1` → `0.2.2`；CHANGELOG 新增 `[0.2.2]` 正式稳定版条目（规范五节）；COMPATIBILITY / OPERATIONS / 本文件版本表述同步；README / README_EN 无版本号表述，本轮未修改。
+- 主要内容：
+  - **macOS**：darwin `cloudflared` 以 `.tgz` 分发，新增「固定版本 + SHA-256 校验 → 解压为单个 `cloudflared` → `--version` 复验」，修复安装时报 `unsupported-platform`（mac 无法使用的根因）。
+  - **更新 UX**：npm 注册表不可达时回退 GitHub Releases 只读信号（被墙仍可见最新稳定版）；更新卡片文案区分「当前已经是最新版本」与「检查更新失败，请稍后重试」；「检查更新 / 稍后 / 绑定 GitHub / 解除绑定 / 保存设置」改 outline 样式。
+  - **配对认证跳转（R07）**：配对新设备成功改为跳转 DSH `authenticatedUrl`（含 launch token）一次拿齐网关层 + DSH 层双重会话，修复手机扫码后 401「dsh web authentication required; reopen the URL printed by dsh web」无法进入 DSH。
+  - **细节**：修复更新卡片「稍后」错误显示「正在检查更新…」；设置导航「远程控制」图标改为 DSH 原生镂空窗口图形；远程控制区「停止 / 复制地址 / 停止远程控制 / 撤销 / 撤销全部设备」按钮统一 outline。
+- 测试：root typecheck + **249/249** + build PASS；plugin host/client typecheck + **229/229** + build + client-boundary PASS。
+- 发布：`npm publish --tag latest`（`0.2.2` > `0.2.1`）成功，dist-tags `{ rc: 0.2.0-rc.2, latest: 0.2.2 }`；`release/v0.2.2` + annotated tag `v0.2.2` 已推送；GitHub 正式 Release 已创建（正式版，非 pre-release / draft）。
+- 验收说明：darwin 真机端到端（隧道启动 / 配对 / DSH 访问）仍待 Mac 人工验收，COMPATIBILITY 中 darwin 行「已验证」仍为 ❌；Windows x64 仍为唯一 `validated: true` 平台。
 
 ## RC 历史安装记录（维护者 / 历史参考）
 
